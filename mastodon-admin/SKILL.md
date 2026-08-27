@@ -368,13 +368,18 @@ A monitoring script at `scripts/mastodon_signups.py` handles this automatically:
 
 ### What It Does
 
-1. Fetches all pending account registrations
+1. Fetches all pending account registrations via `admin/accounts?pending=true`,
+   paginating with `max_id` until a short page (v1 caps `limit` at 100).
+   **Not `status=pending`** — v1 drops that param and returns every active
+   local account instead; see the quirks reference.
 2. Classifies each based on the invite request text:
    - **Approve**: Invite request mentions a DMV-area location (city, county, state, or "DMV")
    - **Reject**: Non-DMV location mentioned, disposable email domain, spam indicators, or empty request
    - **Escalate**: Has text but no DMV mention and no clear spam (borderline case)
 3. Auto-acts on approve/reject, escalates the rest to Jason
-4. Skips accounts that are already approved (403 from API = already done)
+4. Treats 403 on approve/reject as "already done" (success)
+5. Reports `filter_faults` — an `approved=True` row coming back from a
+   `pending=true` query means the server-side filter regressed. Should be 0.
 
 ### DMV Area Matching
 
@@ -411,8 +416,14 @@ Output is JSON on stdout. The cron job agent formats it for delivery.
 ### API Endpoints
 
 ```bash
-# List pending accounts
-curl -sS "https://dmv.community/api/v1/admin/accounts?status=pending&limit=40" \
+# List pending accounts — v1 permits only the LEGACY BOOLEAN filters, so
+# `status=pending` is silently dropped and you get every active local
+# account instead. `pending=true` is the one that filters (limit caps at 100).
+curl -sS "https://dmv.community/api/v1/admin/accounts?pending=true&limit=100" \
+  -H "Authorization: Bearer $TOK"
+
+# Equivalent on v2, which does accept status=
+curl -sS "https://dmv.community/api/v2/admin/accounts?status=pending&limit=100" \
   -H "Authorization: Bearer $TOK"
 
 # Approve an account

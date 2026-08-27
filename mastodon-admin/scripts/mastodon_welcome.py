@@ -112,10 +112,18 @@ def send_welcome_dm(username, account_id):
 
 
 def main():
-    # Fetch recently approved local accounts
-    # Using admin/accounts endpoint with status=active (approved) and origin=local
+    # Fetch recently approved local accounts.
+    #
+    # The v1 admin API permits only the LEGACY BOOLEAN filters; `origin=` and
+    # `status=` are not in Api::V1::Admin::AccountsController::FILTER_PARAMS
+    # and get stripped by params.permit, leaving the controller defaults
+    # ({origin: 'local', status: 'active'}). The old query happened to match
+    # those defaults by accident. `local=true&active=true` requests the same
+    # scope explicitly, so it survives any change to the defaults. Results
+    # are ordered id DESC (newest first) and v1 caps limit at 100 — accounts
+    # older than MAX_ACCOUNT_AGE_DAYS are filtered out below anyway.
     accounts_data, code = api_request(
-        "admin/accounts?origin=local&status=active&limit=40"
+        "admin/accounts?local=true&active=true&limit=100"
     )
 
     if code != 200 or not isinstance(accounts_data, list):

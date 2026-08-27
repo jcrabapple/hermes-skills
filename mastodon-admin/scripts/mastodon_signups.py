@@ -451,15 +451,61 @@ def execute_action(account_id, decision):
     return results
 
 
+def fetch_pending_accounts(limit=100, max_pages=20):
+    """Fetch every pending (unapproved) local signup, paginating by max_id.
+
+    The v1 admin API only permits the LEGACY BOOLEAN filters
+    (local/remote/by_domain/active/pending/disabled/sensitized/silenced/
+    suspended/username/display_name/email/ip/staff). `status=` is NOT in
+    Api::V1::Admin::AccountsController::FILTER_PARAMS, so `?status=pending`
+    is stripped by params.permit and the controller silently falls back to
+    its defaults — {origin: 'local', status: 'active'} — i.e. every active
+    local account, ordered id DESC. That is why the old query returned a
+    page of already-approved accounts: it was never filtering at all. It
+    only appeared to work because new signups have the highest IDs and land
+    at the top of the window; a burst of newer accounts would silently push
+    an unactioned signup out of view.
+
+    `pending=true` is the param that actually maps to status='pending'
+    (AccountFilter -> User.pending -> approved = false). Verified against
+    Mastodon v4.6.5 source; v1 LIMIT caps at 100.
+    """
+    accounts = []
+    seen = set()
+    max_id = None
+    for _ in range(max_pages):
+        path = f"admin/accounts?pending=true&limit={limit}"
+        if max_id:
+            path += f"&max_id={max_id}"
+        batch, code = api_request(path)
+        if code != 200 or not isinstance(batch, list):
+            return accounts, code
+        if not batch:
+            break
+        for acct in batch:
+            acct_id = acct.get("id")
+            if acct_id in seen:
+                continue
+            seen.add(acct_id)
+            accounts.append(acct)
+        if len(batch) < limit:
+            break
+        # Results are ordered id DESC; max_id is exclusive.
+        max_id = batch[-1].get("id")
+        if not max_id:
+            break
+    return accounts, 200
+
+
 def main():
-    accounts_data, code = api_request("admin/accounts?status=pending&limit=40")
+    accounts_data, code = fetch_pending_accounts()
 
     if code != 200 or not isinstance(accounts_data, list):
         print(json.dumps({
             "timestamp": datetime.now(timezone.utc).isoformat(),
             "error": f"Failed to fetch pending accounts: HTTP {code}",
             "total_pending": 0, "auto_approved": 0, "auto_rejected": 0,
-            "escalated": 0, "skipped": 0, "details": []
+            "escalated": 0, "skipped": 0, "filter_faults": 0, "details": []
         }, indent=2))
         return
 
@@ -467,7 +513,7 @@ def main():
         print(json.dumps({
             "timestamp": datetime.now(timezone.utc).isoformat(),
             "total_pending": 0, "auto_approved": 0, "auto_rejected": 0,
-            "escalated": 0, "skipped": 0, "details": []
+            "escalated": 0, "skipped": 0, "filter_faults": 0, "details": []
         }, indent=2))
         return
 
@@ -476,6 +522,7 @@ def main():
     auto_rejected = 0
     escalated = 0
     skipped = 0
+    filter_faults = 0
 
     for account in accounts_data:
         username = account.get("username", "unknown")
@@ -486,14 +533,18 @@ def main():
         created_at = account.get("created_at", "")
         already_approved = account.get("approved", False)
 
-        # Mastodon 4.6 returns already-approved accounts in status=pending
-        # results. Skip them entirely before classifying to avoid
-        # re-reporting accounts that have already been handled.
+        # Defensive guard. `pending=true` filters on User.pending
+        # (approved = false), so an approved row arriving here means the
+        # server-side filter regressed (param renamed, API change, proxy
+        # rewriting the query). Skip it rather than re-actioning a settled
+        # account, and count it as a filter fault instead of burying it in
+        # routine "skipped" noise.
         if already_approved:
-            skipped += 1
+            filter_faults += 1
             details.append({
                 "username": username, "account_id": account_id,
-                "action": "skip", "reason": "Already approved",
+                "action": "skip",
+                "reason": "approved=True returned by pending filter (filter fault)",
             })
             continue
 
@@ -535,6 +586,7 @@ def main():
         "auto_rejected": auto_rejected,
         "escalated": escalated,
         "skipped": skipped,
+        "filter_faults": filter_faults,
         "details": details
     }, indent=2))
 

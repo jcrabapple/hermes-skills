@@ -81,11 +81,56 @@ endpoints as "already done" = success.
 Detection: check the `approved` field on the account object before calling approve.
 If `approved=True`, skip the API call entirely.
 
-### Accounts with `approved=True` Still in `status=pending` Results
+### `status=pending` Is Silently Ignored on the v1 Admin API (root-caused 2026-08-26)
 
-Mastodon 4.6 returns already-approved accounts in the `status=pending` list.
-The `approved` field on the account object is the source of truth, not the
-`status` query parameter.
+`GET /api/v1/admin/accounts?status=pending` does **not** filter. It returns every
+active local account, newest first.
+
+Why, from Mastodon v4.6.5 source:
+
+- `Api::V1::Admin::AccountsController::FILTER_PARAMS` permits only the legacy
+  booleans: `local remote by_domain active pending disabled sensitized silenced
+  suspended username display_name email ip staff`. `status` is not in that list,
+  so `params.permit(*FILTER_PARAMS)` drops it — no error, no warning.
+- `translated_filter_params` then falls back to its defaults,
+  `{ origin: 'local', status: 'active' }`, and `status_scope('active')` is
+  `Account.without_suspended` — which **includes unapproved users**.
+- Results are `.order(id: :desc)`.
+
+So the old query worked by accident: new signups have the highest IDs and land at
+the top of the window, next to 39 already-approved accounts. That produced the
+bogus "39 skipped as already approved" line in every cron report, and a real
+failure mode — a burst of 40+ newer accounts pushes an unactioned signup out of
+the window, where it is never reviewed.
+
+**Correct usage:**
+
+```bash
+# v1 — legacy boolean; maps to status=pending -> User.pending -> approved=false
+curl -sS "https://dmv.community/api/v1/admin/accounts?pending=true&limit=100" \
+  -H "Authorization: Bearer $TOK"
+
+# v2 — supports status= directly (and validates it: unknown values 400)
+curl -sS "https://dmv.community/api/v2/admin/accounts?status=pending&limit=100" \
+  -H "Authorization: Bearer $TOK"
+```
+
+Verification probes (any instance):
+
+| Query | Result |
+|-------|--------|
+| `v1 ?suspended=true` | only suspended accounts — legacy boolean honored |
+| `v1 ?status=suspended` | default active list, `suspended=false` on every row — param dropped |
+| `v2 ?status=bogus` | `{"error":"Unknown status: bogus"}` — v2 validates the enum |
+
+Other notes: v1 caps `limit` at 100 (`LIMIT = 100`), `max_id` is exclusive, and
+`Link` headers are returned — paginate with `max_id=<last id in batch>` rather
+than trusting a single window. The same trap applies to `origin=`: on v1 use
+`local=true` / `remote=true`.
+
+Keep the `approved` field check as a defensive guard, but treat an approved row
+arriving from a `pending=true` query as a filter fault worth reporting, not as
+routine noise.
 
 ### Rate Limiting on Bulk Operations
 
