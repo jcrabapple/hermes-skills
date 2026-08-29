@@ -54,10 +54,14 @@ def build_payload(args: dict) -> dict:
         "resultLimit": args.get("results", 5000),
     }
 
+    # NOTE (2026-07-24): the NanoGPT API expects the profile list in a
+    # singular `username` field (a LIST), and requires `maxTotalChargeUsd`.
+    # The old plural `usernames` / `maxCharge` fields are rejected with
+    # "Provide at least one Instagram username, profile URL, or post URL."
     if args.get("profiles"):
-        payload["usernames"] = [p.strip() for p in args["profiles"].split(",")]
+        payload["username"] = [p.strip() for p in args["profiles"].split(",")]
     elif args.get("urls"):
-        payload["usernames"] = [u.strip() for u in args["urls"].split(",")]
+        payload["username"] = [u.strip() for u in args["urls"].split(",")]
 
     payload["postsPerProfile"] = args.get("posts", 10)
 
@@ -65,8 +69,8 @@ def build_payload(args: dict) -> dict:
         payload["onlyNewerThan"] = args["after"]
     if args.get("skip_pinned"):
         payload["skipPinnedPosts"] = True
-    if args.get("max_charge"):
-        payload["maxCharge"] = float(args["max_charge"])
+    # maxTotalChargeUsd is required by the API
+    payload["maxTotalChargeUsd"] = float(args.get("max_charge") or 0.25)
 
     if args.get("additional"):
         try:
@@ -106,7 +110,7 @@ def pretty_print(data: dict):
         print(f"❌ Error: {data['error']}")
         return
 
-    posts = data.get("data", [])
+    posts = data.get("items") or data.get("data", [])
     print(f"📸 Found {len(posts)} Instagram posts\n")
 
     for i, post in enumerate(posts, 1):

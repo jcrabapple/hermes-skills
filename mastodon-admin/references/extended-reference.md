@@ -41,7 +41,7 @@ All three use Gemini 2.5 Flash (cheap, fast for JSON formatting) and the
 
 - **Email domain spam check must use substring matching, not just exact set membership.** The original `SPAM_EMAIL_DOMAINS` set only caught exact domain matches. Disposable email services have many variants (e.g., `cc.spammail.free.nf` contains "spammail" but isn't in the set). The `SPAM_EMAIL_DOMAIN_SUBSTRINGS` list checks for spam keywords anywhere in the domain. When you encounter a new disposable domain that was missed, add both the specific domain AND any recognizable substring to the respective lists.
 
-- **Distinguishing auto-rejected from escalated in cron responses.** The signup monitor's output uses emoji prefixes: 🚫 = auto-rejected (script already called the reject API), ⚠️ = escalated (needs Jason's decision). When Jason replies "Reject" to a 🚫 message, the account is already rejected — confirm this and suggest adding the email domain to the blocklist instead of calling the reject API again. When Jason replies "Reject" to a ⚠️ message, call the reject API manually with the account ID from the admin URL.
+- **Distinguishing auto-rejected from escalated in cron responses.** The signup monitor's output uses emoji prefixes: 🚫 = auto-rejected (script already called the reject API), ⚠️ = escalated (needs the user's decision). When the user replies "Reject" to a 🚫 message, the account is already rejected — confirm this and suggest adding the email domain to the blocklist instead of calling the reject API again. When the user replies "Reject" to a ⚠️ message, call the reject API manually with the account ID from the admin URL.
 
 - **Always patch both script copies.** The signup script lives in two places: `~/.hermes/scripts/mastodon_signups.py` (what the cron job runs) and `~/.hermes/skills/social-media/mastodon-admin/scripts/mastodon_signups.py` (the skill source). When adding domains, fixing bugs, or changing logic, update both. The skill copy is the canonical source; the scripts copy is the runtime copy.
 
@@ -49,8 +49,8 @@ All three use Gemini 2.5 Flash (cheap, fast for JSON formatting) and the
 
 - **Always unit-test classifier changes before deploying.** When editing `mastodon_signups.py` (new tokens, new reject paths, new approval logic), run a Python import + at least 6 representative test cases before declaring done. Pattern:
   ```python
-  import importlib.util, os
-  spec = importlib.util.spec_from_file_location("ms", os.path.expanduser("~/.hermes/scripts/mastodon_signups.py"))
+  import importlib.util
+  spec = importlib.util.spec_from_file_location("ms", "~/.hermes/scripts/mastodon_signups.py")
   ms = importlib.util.module_from_spec(spec)
   spec.loader.exec_module(ms)
   
@@ -89,7 +89,7 @@ All three use Gemini 2.5 Flash (cheap, fast for JSON formatting) and the
 
   1. Register a new app with ALL scopes:
      ```bash
-     curl -sS -X POST "https://dmv.community/api/v1/apps" \
+     curl -sS -X POST "https://your.instance/api/v1/apps" \
        -F "client_name=Hermes Agent Admin" \
        -F "redirect_uris=urn:ietf:wg:oauth:2.0:oob" \
        -F "scopes=read write admin:read admin:write admin:read:reports admin:write:reports admin:read:accounts admin:write:accounts" \
@@ -99,13 +99,13 @@ All three use Gemini 2.5 Flash (cheap, fast for JSON formatting) and the
 
   2. Have the user visit this URL in a browser to authorize:
      ```
-     https://dmv.community/oauth/authorize?client_id=CLIENT_ID&redirect_uri=urn:ietf:wg:oauth:2.0:oob&scope=read+write+admin:read+admin:write+admin:read:reports+admin:write:reports+admin:read:accounts+admin:write:accounts&response_type=code
+     https://your.instance/oauth/authorize?client_id=CLIENT_ID&redirect_uri=urn:ietf:wg:oauth:2.0:oob&scope=read+write+admin:read+admin:write+admin:read:reports+admin:write:reports+admin:read:accounts+admin:write:accounts&response_type=code
      ```
 
   3. Exchange the authorization code for a token — **save directly to file, not
      via curl stdout, to avoid Hermes output masking**:
      ```bash
-     curl -sS -X POST "https://dmv.community/oauth/token" \
+     curl -sS -X POST "https://your.instance/oauth/token" \
        -F "client_id=CLIENT_ID" \
        -F "client_secret=CLIENT_SECRET" \
        -F "redirect_uri=urn:ietf:wg:oauth:2.0:oob" \
@@ -127,7 +127,7 @@ All three use Gemini 2.5 Flash (cheap, fast for JSON formatting) and the
   4. Verify both admin AND posting access:
      ```bash
      # Admin scope check
-     curl -sS "https://dmv.community/api/v1/admin/reports?limit=1" \
+     curl -sS "https://your.instance/api/v1/admin/reports?limit=1" \
        -H "Authorization: Bearer $(cat ~/.hermes/secrets/mastodon_token)"
      ```
      A 200 with a JSON array means the token has admin scopes.
@@ -143,4 +143,4 @@ All three use Gemini 2.5 Flash (cheap, fast for JSON formatting) and the
   Hermes output masking will truncate or redact token values in tool output.
 - **Remote accounts.** You can only `suspend`/`silence` local accounts. For remote accounts, the action federates the moderation decision but the remote instance controls the actual account.
 - **Always resolve reports after acting.** Unresolved reports pile up and make it hard to track what's been handled.
-- **Don't suspend the admin.** Set your account ID via `MASTODON_ADMIN_ID` env var. Never moderate this account.
+- **Don't suspend the admin.** Account ID `your-account-id` is the user. Never moderate this account.

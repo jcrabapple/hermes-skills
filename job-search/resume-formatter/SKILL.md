@@ -129,7 +129,7 @@ PROFESSIONAL EXPERIENCE
 ### Recommended Format
 ```
 JOHN SMITH
-john.smith@email.com | (555) 123-4567 | linkedin.com/in/johnsmith
+john.smith@example.com | (555) 123-4567 | linkedin.com/in/johnsmith
 San Francisco, CA
 ```
 
@@ -137,7 +137,7 @@ San Francisco, CA
 ```
 JOHN SMITH
 San Francisco, CA
-john.smith@email.com | (555) 123-4567
+john.smith@example.com | (555) 123-4567
 LinkedIn: linkedin.com/in/johnsmith | GitHub: github.com/johnsmith
 ```
 

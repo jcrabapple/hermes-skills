@@ -70,12 +70,12 @@ check_diff "API key variable with literal value" \
 # Personal emails (not common placeholders)
 check_diff "Personal email address" \
   '[a-zA-Z0-9._-]+@[a-zA-Z0-9.-]+\.(com|us|to|net|org|io)' \
-  "grep -viE '(@example\.com|@example\.org|@your-domain|@contact|@your-email|@hermesagent|@anthropic\.com|@openai\.com|@noreply|@agentmail\.to.*your-|@agentmail\.to.*inbox@|@agentmail\.to.*user@)'"
+  "grep -viE '(@example\.com|@example\.org|@your-domain|@yourdomain|@contact|@your-email|@hermesagent|@anthropic\.com|@openai\.com|@noreply|git@github\.com|git@gitlab\.com|your-agent@agentmail|your-inbox@agentmail|you@agentmail|hermes@agentmail|user@domain\.com|@agentmail\.to.*your-|@agentmail\.to.*inbox@|@agentmail\.to.*user@)'"
 
 # Personal AgentMail inbox IDs (real names before @agentmail.to)
 check_diff "AgentMail inbox ID (personal identifier)" \
   '[a-z][a-z0-9._-]+@agentmail\.to' \
-  "grep -viE '(your-|inbox@|example@|user@|test@|placeholder)'"
+  "grep -viE '(your-|your-agent|your-inbox|inbox@|example@|user@|test@|placeholder)'"
 
 # Personal infra URLs
 check_diff "Personal infrastructure URL" \
@@ -90,7 +90,7 @@ check_diff "Real flight number" \
 # Phone numbers (full or partial)
 check_diff "Phone number" \
   '\+1[0-9*()\s.-]{8,18}' \
-  "grep -viE '(\+1-XXX|\+1-REDACTED|\+1-555-555-5555)'"
+  "grep -vE '[0-9*]{6,}\.[a-z]{2,4}' | grep -viE '(\+1-XXX|\+1-REDACTED|\+1-555-555-5555)'"
 
 # Personal filesystem paths
 check_diff "Personal filesystem path" \

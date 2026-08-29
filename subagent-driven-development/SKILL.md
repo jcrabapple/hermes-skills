@@ -186,6 +186,43 @@ git diff --stat
 git add -A && git commit -m "feat: complete [feature name] implementation"
 ```
 
+## Adversarial Verification (ideas adapted from Spielewoy/autoprompt-skill, MIT)
+
+The two-stage review above has a hidden weakness: the coordinator relays the implementer's self-report and prior verdicts into each reviewer's context. A confident but wrong implementer anchors the reviewers. Fixes:
+
+1. **Blind dispatch.** Reviewer contexts contain ONLY: the original task spec, file paths, the diff, and test commands. Never the implementer's self-assessment, commit message, or "N tests pass" claims. If you cannot describe what to check without quoting the implementer's summary, the task spec is underspecified.
+2. **Default-FAIL, evidence-based.** Every spec requirement starts unmet and flips to met only on opened evidence: the reviewer runs the tests itself, reads the changed files, and quotes the satisfying line. "Implementer reports green" is not evidence.
+3. **Reviewers never fix.** A reviewer emits numbered findings and stops. Fixes go to the implementer or a fresh fix agent. Once a reviewer edits the code it is a co-author and is disqualified from reviewing that work.
+4. **Concurrent reviewers share no verdict channel.** When spec and quality reviewers run in parallel, dispatch both before reading either, and never paste one reviewer's verdict into the other's context.
+5. **Red-test dismissal needs adjudication.** Only an independent reviewer can dismiss a failing test as "documents buggy behavior", with evidence. The author never dismisses its own red test.
+
+## Conflict Resolution (Arbiter)
+
+When implementer and reviewer disagree on a technical fork (is this a bug, which approach, is a red test legitimate), do not litigate in the coordinator session:
+
+1. Dispatch a fresh arbiter subagent with BOTH positions stated neutrally, the original task spec, file paths, and raw evidence (diff, test output). Include no coordinator opinion and no hint of who spoke first.
+2. The arbiter returns one binding ruling with reasoning. Technical forks: follow the ruling, do not re-litigate.
+3. Escalate to the user ONLY for user-owned decisions: destructive or irreversible actions, money or quota, credentials, product direction, scope changes. The arbiter may not waive test failures or open review findings to manufacture agreement.
+
+## Goal Drift Check
+
+Plans drift from what the user asked. Before reporting completion, dispatch one final verifier with ONLY the original user request (verbatim when available, not your paraphrase) plus the repo path:
+
+- Re-derive every ask from the original request alone. Each starts NOT-DONE.
+- Verify on three axes: (a) every plan/scope item delivered, (b) every original-prompt ask delivered — including asks the plan quietly dropped (a dropped ask is a prompt-gap and forces NOT-DONE), (c) adversarial pass: what would a senior engineer catch that nobody asked for.
+- DONE requires zero open findings at any severity. A prompt-gap means either implement it or get explicit user confirmation it was descoped. Never silently close it.
+
+## Gate Checklist
+
+Explicit exit criteria between phases. A failed gate loops back to the author with numbered reasons; never proceed past a failed gate.
+
+- [ ] Plan gate: plan exists, tasks sized 2-5 min each, no concurrent tasks touch the same files
+- [ ] Implement gate: validation command actually passes in the implementer's context
+- [ ] Spec gate: spec reviewer PASS, zero open findings
+- [ ] Quality gate: quality reviewer APPROVED, no unfixed critical/important issues
+- [ ] Goal gate: goal drift check DONE, zero open findings, zero prompt-gaps
+- [ ] Integration gate: full suite green, `git status` clean
+
 ## The 5-Part Contract for Autonomous Subagent Loops
 
 When dispatching an implementer subagent for a non-trivial task, structure the context as a 5-part contract. This prevents drift, scope creep, and reward-hacking in autonomous execution.
@@ -241,8 +278,6 @@ Hand-written goals under-specify. For complex tasks, ask a second AI session (a 
 Paste that contract into the implementer subagent's context. This is an order-of-magnitude improvement over writing the contract yourself, because the inspecting session catches constraints you missed.
 
 ### Handling Subagent Failure
-
-**Delegate first, but always have a fallback plan.** When a task is complex enough to warrant delegation but the user is waiting for results, attempt delegation and automatically fall back to inline execution if the subagent fails.
 
 **Delegate first, but always have a fallback plan.** When a task is complex enough to warrant delegation but the user is waiting for results, attempt delegation and automatically fall back to inline execution if the subagent fails.
 

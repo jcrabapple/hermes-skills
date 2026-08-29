@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Mastodon report monitor for dmv.community.
+"""Mastodon report monitor for your.instance.
 
 Fetches unresolved reports, classifies them, auto-acts on clear violations,
 and outputs a JSON summary for the cron agent to format and deliver.
@@ -16,10 +16,10 @@ import urllib.request
 import urllib.error
 from datetime import datetime, timezone
 
-INSTANCE = "dmv.community"
+INSTANCE = "your.instance"
 API_BASE = f"https://{INSTANCE}/api/v1/admin"
 TOKEN_FILE = os.path.expanduser("~/.hermes/secrets/mastodon_token")
-ADMIN_ACCOUNT_ID = os.environ.get("MASTODON_ADMIN_ID", "")  # Set to your account ID - never moderate this
+ADMIN_ACCOUNT_ID = "your-account-id"  # the user - never moderate this account
 
 # Rule IDs that trigger auto-action
 AUTO_SUSPEND_RULES = {"3", "5"}  # violence, illegal content
@@ -329,7 +329,7 @@ def main():
                 "status_texts": ctx["status_texts"][:3],
                 "status_urls": ctx["status_urls"][:3],
                 "rules_cited": sorted(ctx["rule_ids"]),
-                "admin_url": f"https://dmv.community/admin/reports/{ctx['report_id']}"
+                "admin_url": f"https://your.instance/admin/reports/{ctx['report_id']}"
             })
 
     output = {

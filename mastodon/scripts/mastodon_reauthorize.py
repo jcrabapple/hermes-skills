@@ -10,7 +10,7 @@ import argparse, json, sys, subprocess
 from pathlib import Path
 from urllib.parse import urlencode
 
-INSTANCE = "dmv.community"
+INSTANCE = "your.instance"
 API = f"https://{INSTANCE}/api/v1"
 TOKEN_FILE = Path.home() / ".hermes" / "secrets" / "mastodon_token"
 APP_FILE = Path.home() / ".hermes" / "secrets" / "mastodon_app_reg.json"

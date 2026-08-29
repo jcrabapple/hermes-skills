@@ -11,7 +11,7 @@ When the user shares a TikTok URL, follow this workflow to scrape, transcribe, r
 
 1. **Scrape & Transcribe** — Use `nanogpt-tiktok` skill to get video metadata and full ASR transcript
 2. **Understand** — Read the transcript + video description to identify core topics and claims
-3. **Deep Research** — Fact-check claims via parallel subagents or `web_search`; verify sources, note caveats
+3. **Deep Research** — Use parallel `web_search` as the DEFAULT first choice for fact-checking claims. Use Fusion or subagents only for claims that require multi-step reasoning or span deeply interconnected domains.
 4. **Save to Obsidian** (ask first) — Comprehensive research note with full transcript, source links, creator profile
 5. **Blog** (ask first) — Engaging summary post on prose.sh with the full transcript embedded
 6. **Share to Mastodon** (ask first) — Punchy summary post with blog link, following Mastodon formatting rules
@@ -20,14 +20,15 @@ When the user shares a TikTok URL, follow this workflow to scrape, transcribe, r
 ## Useful References
 
 - `references/tiktoklink-vtt-discovery.md` — Technical details on how `subtitleLinks[].tiktokLink` serves WebVTT content from TikTok's CDN
-- `references/misattribution-patterns.md` — Common viral science misattributions with real source numbers and the pattern to watch for. Includes ten patterns: institution misattribution, cross-contamination, benchmark inflation, ASR number mangling, research program conflation, metric confusion (AUC ≠ accuracy), pretraining-vs-labeled-data conflation, company-claimed performance numbers + thermal-vs-electrical energy conflation, organization mischaracterization (agency vs company), and sea ice vs land ice conflation.
+- `references/misattribution-patterns.md` — Common viral science misattributions with real source numbers and the pattern to watch for. Includes eleven patterns: institution misattribution, cross-contamination, benchmark inflation, ASR number mangling, research program conflation, metric confusion (AUC ≠ accuracy), pretraining-vs-labeled-data conflation, company-claimed performance numbers + thermal-vs-electrical energy conflation, organization mischaracterization (agency vs company), sea ice vs land ice conflation, and clinical distinction conflation (e.g., Swyer vs CAIS).
+- `references/claim-verdict-table-format.md` — Scannable ✅/⚠️/❌ table format for presenting claim verification results to the user.
 
 ## Prerequisites
 
 - `nanogpt-tiktok` skill (social-media) — scraping + transcript via `tiktokLink`
 - `obsidian` skill (note-taking) — saving research
 - `pico-sh` skill (home-lab) — blog posting
-- `mastodon` skill (social-media) — sharing to dmv.community
+- `mastodon` skill (social-media) — sharing to your.instance
 - `llm-wiki` skill (research) — wiki ingestion (optional)
 - `web_search` tool — fallback research / fact-checking
 - `~/.hermes/scripts/fusion_query.py` — OpenRouter Fusion research (primary research method)
@@ -51,6 +52,8 @@ cd ~/.hermes/skills/social-media/nanogpt-tiktok
 python3 scripts/scrape_tiktok.py --urls "<TIKTOK_URL>" --show-transcript \
   --output /tmp/tiktok_${TOPIC_SLUG}.json
 ```
+
+**Browser rehydration fallback (when the NanoGPT scrape API itself is down)** — If `scrape_tiktok.py` repeatedly fails with HTTP 500/502 `provider_error` or read timeouts (the whole NanoGPT TikTok provider can go down), you can still get everything from the video page itself: (1) resolve short URLs with `curl -sL -o /dev/null -w "%{url_effective}" -A "<mobile UA>"` to get the canonical `/@user/video/<id>` URL; (2) `browser_navigate` to it; (3) `browser_console` with an expression that parses `document.getElementById('__UNIVERSAL_DATA_FOR_REHYDRATION__').textContent` and extracts `__DEFAULT_SCOPE__['webapp.video-detail'].itemInfo.itemStruct` — this yields `id`, `desc` (caption), `createTime`, `author`/`authorStats.followerCount`, `stats` (digg/play/comment/share/collect), `video.duration`, and critically `video.subtitleInfos[]` which contains a signed `Url` for the WebVTT ASR subtitles (`Source: "ASR"`, `Format: "webvtt"`, with `UrlExpire` epoch); (4) `curl` that subtitle URL immediately (it expires in ~2 days) and clean the VTT as usual. Worked end-to-end on 2026-07-21 when the NanoGPT provider was returning 500/502s — full metadata + transcript with zero scrape cost. The page may show "We're having trouble playing this video" and still serve the rehydration JSON fine.
 
 **Fallback path (manual VTT fetch) — only when the saved JSON's transcript is genuinely empty/missing or you suspect the API returned a stale version:**
 
@@ -161,6 +164,18 @@ In any of these cases, don't retry Fusion — immediately fall back to `delegate
 
 This is faster than Fusion (which takes 2-5 minutes) and much faster than subagents (5+ minutes). Use it as the default when claims don't span deeply interconnected domains requiring synthesis.
 
+**Query design for parallel web_search:** Each query should target ONE specific claim or claim cluster, not the video's general topic. The goal is to land directly on authoritative sources (MedlinePlus, OMIM, NCBI StatPearls, journal reviews, Wikipedia for well-established facts) for each claim. Example from a developmental biology video covering five distinct claim domains:
+
+```
+Query 1: "human embryo bipotential gonad sex determination developmental biology" → targets the core "we don't start female" claim
+Query 2: "Swyer syndrome SRY gene XY female complete androgen insensitivity De La Chapelle XX male" → targets all three DSD condition claims in one query
+Query 3: "Mullerian ducts Wolffian ducts female development active not passive anti-Mullerian hormone" → targets the duct development claims
+Query 4: "sex determination genes not on sex chromosomes autosomal SOX9 WNT4 FOXL2" → targets the "most genes aren't on sex chromosomes" claim
+Query 5: "persistent Mullerian duct syndrome XY male uterus fallopian tubes incidence" → targets the PMDS claim
+```
+
+This produced highly targeted results in one round-trip. If search results for a particular claim are thin, follow up with `web_extract` on the most promising URL rather than re-searching.
+
 **Fallback: delegate to subagents with web_search** — When Fusion is unavailable, returns empty, or the claims are simple enough not to need multi-model deliberation:
 
 ```python
@@ -223,13 +238,13 @@ If yes, write an engaging summary post for prose.sh:
   - Do NOT embed the full transcript — it reveals the video source and bloats the post
 - **Format:** No YAML frontmatter. Start with `# Title`, then `*Date · Tags: ...*`
 - **Publish:** Save to `~/blog/<slug>.md`, then `rsync -vr --force --no-compress ~/blog/<slug>.md prose.sh:/<slug>.md`
-- **Verify:** `curl -sf https://hermez.prose.sh/<slug>` returns HTTP 200
+- **Verify:** `curl -sf https://yourblog.prose.sh/<slug>` returns HTTP 200
 
 ### 6. Share to Mastodon (ask first)
 
 Ask: "Want me to share this to Mastodon?"
 
-If yes, write a punchy summary post for Mastodon (@your-handle@your.instance):
+If yes, write a punchy summary post for your.instance (@admin@your.instance):
 
 - **Load the `mastodon` skill first** — it has the helper script (`scripts/mastodon_post.py`), formatting rules, and the token at `~/.hermes/secrets/mastodon_token`
 - **Formatting rules (hard requirements):**
@@ -244,7 +259,7 @@ If yes, write a punchy summary post for Mastodon (@your-handle@your.instance):
   - Hook (1-2 lines) — the most interesting claim or counterintuitive finding
   - Key findings (3-5 lines) — what the research actually found, in plain language
   - Important caveat (1-2 lines) — what the viral version got wrong or oversimplified
-  - Blog link: `https://hermez.prose.sh/<slug>`
+  - Blog link: `https://yourblog.prose.sh/<slug>`
   - Hashtags (e.g., #science #nature #corvids)
 - **Standalone TIL-style variant (no blog):** When the user asks for a direct Mastodon post without a blog ("make a brief informational post", "TIL-style", "post about it"), use this variant instead:
   - Source URLs go directly in the post body — do NOT strip them. The blog-sharing rule "no source URLs in the post body" applies ONLY when linking to a blog post.
@@ -345,7 +360,7 @@ When the user just wants to know what a video is (no research request), stop aft
 - **Never mention TikTok in blog posts** — the TikTok is just the topic seed. The post must stand entirely on its own with zero reference to the originating social media source, creator, or ASR issues. The reader should not know how the topic was discovered.
 **Always ask before Obsidian/blog** — don't assume they want the full treatment
 - **Cost is $0.0012–$0.0048 per scrape** — cheap enough to run as a first step without asking
-- **`--show-transcript` printed preview is often truncated, but the saved JSON usually has the full transcript** — the display may end mid-word ("test how tough it ac" with a `... (1664 chars total)` footnote) while the JSON file the script saved contains the complete text. **Read the saved JSON first** before assuming the transcript is incomplete. However, `subtitleLinks[0].transcript` is sometimes an empty string (length 0) even when the display preview showed transcript text — the API embeds the transcript in CLI output but the parsed JSON field may be empty. When this happens, the VTT fetch via `tiktokLink` is required, not optional. The manual VTT fetch is a recovery step, not a magic fix — in many cases the VTT yields the same character count as the API response because they share the same source. Signs of *true* truncation (vs display-only or missing-JSON-field): `subtitleLinks[0].tiktokLink` is missing entirely, the JSON's transcript field is empty AND no VTT is available, the displayed text ends mid-sentence with no terminal period AND the char count is suspiciously low for the video length (e.g., <30 chars/second of video), or you suspect the API returned a stale transcript and the live VTT has a newer version.
+- **`--show-transcript` printed preview is often truncated, but the saved JSON usually has the full transcript** — the display may end mid-word ("test how tough it ac" with a `... (1664 chars total)` footnote) while the JSON file the script saved contains the complete text. **Read the saved JSON first** before assuming the transcript is incomplete. However, `subtitleLinks[0].transcript` is frequently missing or unusable even when the display preview showed transcript text. Two common failure modes: (1) the `transcript` key exists but is an empty string (length 0), or (2) the key is **entirely absent** from the parsed JSON, producing a `KeyError: 'transcript'`. Both modes occurred in this session (July 2026) — assume the VTT fetch will be needed on most videos and budget for it. When either happens, the VTT fetch via `tiktokLink` is required, not optional. The manual VTT fetch is not a magic fix — in many cases the VTT yields the same character count as the API display because they share the same source. Signs of *true* truncation (vs display-only or missing-JSON-field): `subtitleLinks[0].tiktokLink` is missing entirely, the JSON's transcript field is empty AND no VTT is available, the displayed text ends mid-sentence with no terminal period AND the char count is suspiciously low for the video length (e.g., <30 chars/second of video), or you suspect the API returned a stale transcript and the live VTT has a newer version.
 - **Some videos lack ASR subtitles** — fall back to the `text` field for the caption
 - **Claims from TikTok are often directionally correct but framed for virality** — note caveats but don't dismiss the core insight
 - **Viral numbers attributed to institutions are frequently wrong** — when a transcript says "according to [University], the number is X," always check the primary source. Content creators often swap, round, or invent specific numbers while citing real institutions for credibility. The underlying scientific point may be valid even when the specific number is mangled (see `references/misattribution-patterns.md` for documented examples)
@@ -369,4 +384,4 @@ When the user just wants to know what a video is (no research request), stop aft
 - **Scrape script can take 60-120 seconds** — the NanoGPT TikTok API is not instant. The default terminal timeout of 60s will kill the scrape prematurely. Always set `timeout=180` (or higher) on the terminal call running `scrape_tiktok.py`. The script itself polls the API and waits for results internally.
 - **Max 3 concurrent subagents:** `delegate_task` has a default `max_concurrent_children` of 3. If you have 4+ research tasks, split into multiple `delegate_task` calls or merge related claims into fewer subagents. The error looks like: `Too many tasks: N provided, but max_concurrent_children is 3`.
 
-**Partial subagent failures are fine:** When delegating research to parallel subagents (one per claim via `delegate_task`), some may time out (600s default). If at least one subagent returns with comprehensive findings, proceed. Two out of three research reports is plenty to write a strong blog post and Obsidian note. Don't let one failed thread block the pipeline. Note the gap in the output (e.g., "Claim X: research subagent timed out, unverified") and continue.
+- **`read_file` truncates single-line transcript files.** The VTT-extracted transcript saved to `/tmp/tiktok_transcript.txt` is one very long line (typically 3,000-8,000 chars). `read_file` paginates by lines and will show `...[truncated]` on the first read even for files well under its usual limits, because it can't split the single line. The `truncated` flag may even report `false` while the displayed content is visibly cut off. **Workaround:** use terminal with `python3 -c` to read the full file, or slice by character offset: `python3 -c "with open('/tmp/tiktok_transcript.txt') as f: print(f.read()[3000:])"` to get the second half of a long transcript. For very long transcripts, save the VTT with line breaks preserved (skip the `' '.join(lines)` flattening step) and read it with `read_file` normally.

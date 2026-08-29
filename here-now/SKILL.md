@@ -164,7 +164,7 @@ mkdir -p ~/.herenow && echo "{API_KEY}" > ~/.herenow/credentials && chmod 600 ~/
 
 ```bash
 curl -sS -X POST https://here.now/api/v1/publish/{slug}/duplicate \
-  -H "Authorization: Bearer *** \
+  -H "Authorization: Bearer {API_KEY}" \
   -H "Content-Type: application/json" \
   -d '{}'
 ```
@@ -175,14 +175,14 @@ Optionally override viewer metadata (shallow-merged with the source):
 
 ```bash
 curl -sS -X POST https://here.now/api/v1/publish/{slug}/duplicate \
-  -H "Authorization: Bearer *** \
+  -H "Authorization: Bearer {API_KEY}" \
   -H "Content-Type: application/json" \
   -d '{"viewer": {"title": "My Copy"}}'
 ```
 
 ## Automated page maintenance (cron pattern)
 
-For pages that display live system state (skill counts, cron jobs, service status, dashboards), set up a cron job with a pre-run script that detects drift and republishes.
+For pages that display live system state (skill counts, cron jobs, service status), set up a cron job with a pre-run script that detects drift and republishes.
 
 **Architecture:**
 1. Pre-run script fetches the live page, extracts displayed metrics, compares to actual system state
@@ -191,20 +191,83 @@ For pages that display live system state (skill counts, cron jobs, service statu
 4. If stale, agent regenerates the HTML and republishes with `--slug {slug}`
 
 **Pre-run script checklist:**
-- Use `urllib.request` (or similar stdlib) to fetch the page HTML — agent tools aren't loaded yet
-- Parse metrics from HTML with regex or a small parser
-- Get live data via whatever your source of truth is (a CLI, an API, a config file)
-- For comparing display names vs registry names, use fuzzy matching: normalize + similarity ratio + word-level overlap
+- Use `urllib.request` to fetch the page HTML (not web_extract — script runs before agent tools load)
+- Parse metrics from HTML with regex (hero stats, table rows, category counts)
+- Get live data via `hermes skills list` (card format output) and `hermes cron list` (card format, not table — parse `    Name: ...` lines)
+- For comparing display names vs registry names (e.g. "Weekly Job Digest" vs "Weekly Remote Senior Tech Support Jobs Digest"), use fuzzy matching: normalize + `SequenceMatcher` ratio > 0.55 + word-level overlap >= 60%
 - Output JSON to stdout — the cron agent receives it as context
 
+**Cron job setup:**
+```
+cronjob(action="create", schedule="0 10 * * 6", script="page_check.py",
+  prompt="Check page accuracy. Script output has needs_update + discrepancies.
+  If false, report up to date. If true, regenerate HTML and republish with --slug.")
+```
+
 **Pitfalls:**
-- Don't count entities via filesystem walk if your runtime has duplicates or backups — use the canonical CLI
-- Make sure the publish script's credentials file is readable in the cron environment
-- Compare actual displayed text, not just file existence — pages can become stale without files changing
+- `hermes skills list` doesn't support `--json` — parse the table output or the summary line ("N hub-installed, N builtin, N local")
+- `hermes cron list` outputs card format (`Name: ...`), not a table
+- Don't count skills via filesystem walk — it picks up backups and unregistered skills. Use the CLI.
+- The publish script needs `~/.herenow/credentials` to exist in the cron environment
+
+## Friendly domains: handles are frozen, workspaces are the path
+
+Random slugs are assigned at creation; there is NO way to choose a custom slug (`--slug` only updates an existing site). For a friendly `{name}.here.now` URL:
+
+- **Handles** (`POST /api/v1/handle`) are **frozen** — returns `410 handle_claims_frozen`. Don't try them.
+- **Workspaces** (`POST /api/v1/accounts` with `{"displayName": ..., "subdomain": "rss-toolbox"}`) claim `{subdomain}.here.now`. Requires a paid plan (Hobby+). Check availability first: `GET /api/v1/accounts/subdomain-availability?subdomain=...`.
+- After creation, `provisioningStatus` is `degraded` (wildcard SSL `pending_validation`). Retry `POST /api/v1/accounts/{accountId}/provisioning`; it flips to `active` in ~30-60s. **Workspace publish writes return `409 workspace_not_ready` until it's active.**
+- `GET /api/v1/accounts` response shape: `{"accounts": [{accountId, subdomain, plan, role, provisioningStatus, ...}], "currentAccountId"}` — the id field is **`accountId`**, not `id`. Workspace accounts have `type: "org"`; the personal account has `subdomain: null`.
+- `GET /api/v1/publishes` list entries do NOT include a `manifest` — call `GET /api/v1/publish/{slug}` per site to see files. To find which site is "the one" in a workspace, check each slug's detail for an `index.html` entry.
+- The here.now API intermittently hangs (read timeout, 0 bytes) on publish routes for minutes at a time, then recovers — retry with backoff (30-60s pauses) instead of concluding the API is down. Public site routes stay fast throughout; a fast 401/200 on other routes means the API is up and the specific route is having a moment.
+- Publish into the workspace by adding header `X-HereNow-Account: {accountId}` to every API call (create/upload/finalize/access/metadata). `publish.sh` does NOT support this header — use the direct API flow (create → PUT presigned → finalize) from `references/REFERENCE.md`.
+- New workspace sites default to access mode `account_members` — the label URL returns `401 access_restricted` publicly. Open it with `PATCH /api/v1/publish/{slug}/access {"mode": "anyone_with_link"}` (with the workspace header).
+- The published site gets a label URL like `{label}.{subdomain}.here.now` (e.g. `rss-universe.rss-toolbox.here.now`), renamable via `PATCH /api/v1/accounts/:accountId/site-labels/:label` (old label 307-redirects). The bare `{subdomain}.here.now` root is the workspace dashboard — it cannot serve a site.
+- Labels auto-assign from the viewer `title` (so `"title": "The RSS Universe"` → label `rss-universe`). To get a short URL, create a workspace with a short subdomain (check `GET /api/v1/accounts/subdomain-availability?subdomain=...` — short names like `rss` are often free) then rename the auto-label to taste: `toolbox.rss.here.now`. Old label and old workspace can be deleted (`DELETE /api/v1/accounts/{id}` removes its sites too).
 
 ## Beyond the script
 
 For delete, metadata patch (including password protection and payment gating), duplicate, claim, list, and other operations, see [references/REFERENCE.md](references/REFERENCE.md).
+
+## Proxy routes (server-side API calls)
+
+Sites can proxy requests to external services by shipping a `.herenow/proxy.json` manifest. The browser calls a same-origin relative path; here.now forwards it server-side, injecting headers from account variables.
+
+**Manifest format:**
+
+```json
+{
+  "proxies": {
+    "/api/chat": {
+      "upstream": "https://openrouter.ai/api/v1/chat/completions",
+      "method": "POST",
+      "headers": { "Authorization": "Bearer ${OPENROUTER_API_KEY}" }
+    },
+    "/cache/*": {
+      "upstream": "https://rss-cache.example.com",
+      "headers": { "X-Cache-Token": "${RSS_CACHE_TOKEN}" }
+    }
+  }
+}
+```
+
+- Keys are site-local paths. Exact paths match that path only; prefix patterns (`/path/*`) append the remainder to the upstream URL. Query params are forwarded automatically.
+- `method` (optional) restricts the HTTP method. `headers` (optional) are added upstream; `${VAR_NAME}` refs resolve from account variables at request time.
+- **Browser headers are stripped** — only Content-Type/Accept/Accept-Encoding/Accept-Language/Range forward. To make upstreams accept requests, inject User-Agent/auth in the manifest itself (e.g. Reddit 403s without a browser UA).
+- Same-origin only: cross-origin requests to proxy routes are rejected. Authenticated sites only (anonymous → 403). Default rate limit 100 req/hour/IP per route; override with `"rateLimit"`.
+- The manifest file is never served to visitors, but it IS in the site manifest. **On `PUT /api/v1/publish/:slug` updates the file list replaces the old one — always include `.herenow/proxy.json` in the deploy or the routes disappear.**
+
+**Account variables API:**
+
+```
+GET    /api/v1/me/variables
+PUT    /api/v1/me/variables/{name}   body: {"value": "..."}
+DELETE /api/v1/me/variables/{name}
+```
+
+## Customization Tips
+
+* Add a "Copy" button to code blocks on your HTML pages: [references/add-copy-button-to-code-blocks.md](references/add-copy-button-to-code-blocks.md)
 
 ## Payment gating
 
@@ -288,7 +351,7 @@ Bring your own domain (e.g. `example.com`) and serve sites from it. Custom domai
 
 ```bash
 curl -sS https://here.now/api/v1/domains \
-  -H "Authorization: Bearer *** \
+  -H "Authorization: Bearer {API_KEY}" \
   -H "Content-Type: application/json" \
   -d '{"domain": "example.com"}'
 ```
@@ -308,7 +371,7 @@ SSL is provisioned automatically once DNS is verified.
 
 ```bash
 curl -sS https://here.now/api/v1/domains/example.com \
-  -H "Authorization: Bearer ***
+  -H "Authorization: Bearer {API_KEY}"
 ```
 
 Status is `pending` until DNS is verified and SSL is active, then becomes `active`. For apex domains, the response includes `ownership_verification` with the TXT record details and may include `verification_errors` if there are issues.
@@ -317,14 +380,14 @@ Status is `pending` until DNS is verified and SSL is active, then becomes `activ
 
 ```bash
 curl -sS https://here.now/api/v1/domains \
-  -H "Authorization: Bearer ***
+  -H "Authorization: Bearer {API_KEY}"
 ```
 
 ### Remove a custom domain
 
 ```bash
 curl -sS -X DELETE https://here.now/api/v1/domains/example.com \
-  -H "Authorization: Bearer ***
+  -H "Authorization: Bearer {API_KEY}"
 ```
 
 Removes the domain and all links under it.
@@ -341,7 +404,7 @@ Link to your handle:
 
 ```bash
 curl -sS https://here.now/api/v1/links \
-  -H "Authorization: Bearer *** \
+  -H "Authorization: Bearer {API_KEY}" \
   -H "Content-Type: application/json" \
   -d '{"location": "docs", "slug": "bright-canvas-a7k2"}'
 ```
@@ -350,7 +413,7 @@ Link to a custom domain:
 
 ```bash
 curl -sS https://here.now/api/v1/links \
-  -H "Authorization: Bearer *** \
+  -H "Authorization: Bearer {API_KEY}" \
   -H "Content-Type: application/json" \
   -d '{"location": "", "slug": "bright-canvas-a7k2", "domain": "example.com"}'
 ```

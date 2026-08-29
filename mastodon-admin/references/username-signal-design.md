@@ -8,7 +8,7 @@ decisions so future agents know which tokens to add and which to leave out.
 ## Why usernames
 
 A real DMV-area applicant whose invite text is short or generic (e.g. "Looking
-to migrate our Instagram community") was being escalated to Jason even when
+to migrate our Instagram community") was being escalated to the user even when
 their username was unambiguously local (`vegan_baltimore`). The classifier
 checked only the invite text. Adding a username check reduced false escalations
 without changing the spam-rejection behavior.

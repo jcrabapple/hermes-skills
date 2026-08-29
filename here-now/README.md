@@ -1,5 +1,7 @@
 # here.now
 
+> **Upstream:** this skill is maintained by here.now at `heredotnow/skill` — install with `npx skills add heredotnow/skill --skill here-now -g`. This copy is synced here for reference; file issues upstream.
+
 Publish files and folders to the web instantly. Static hosting for HTML sites, images, PDFs, and any file type. Outputs a live, shareable URL at `{slug}.here.now`.
 
 ## What it does

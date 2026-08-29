@@ -1,8 +1,8 @@
 ---
 name: contribscout
 description: "Use when looking for open-source contribution opportunities, finding repos where you can create visible value, or running a weekly contribution scan. Discovers, enriches, and analyzes GitHub repos for contribution fit."
-version: 1.0.0
-author: Jason Crabtree
+version: 1.0.1
+author: the user Crabtree
 license: MIT
 metadata:
   hermes:
@@ -212,10 +212,10 @@ bash scripts/discover.sh --max-results 15 | python3 scripts/enrich.py --max-repo
 For a weekly scan delivered to Discord:
 
 ```bash
-# Schedule: every Monday at 9 AM ET
+# Schedule: every Tuesday at 9 AM ET (Monday was taken by other cron jobs)
 hermes cron add \
   --name "ContribScout Weekly" \
-  --schedule "0 9 * * 1" \
+  --schedule "0 9 * * 2" \
   --prompt "Run the ContribScout skill. Execute: bash scripts/discover.sh --max-results 15 | python3 scripts/enrich.py --max-repos 10. Then read the results and produce the weekly analysis report. Load the watchlist from data/watchlist.json and check watched repos for changes. Deliver the report to Discord." \
   --skills contribscout \
   --toolsets terminal,file \
@@ -236,17 +236,13 @@ Edit the default keywords in `scripts/discover.sh` or pass `--keywords`:
 
 ## Common Pitfalls
 
-1. **GitHub API rate limits.** The enrichment script makes ~6 API calls per repo. With 10 repos that's 60 calls. If you hit rate limits, reduce `--max-repos` or add delays. The `gh` CLI handles auth automatically.
+7. **GitHub Search API star filtering quirks.** The `stars:` qualifier in `gh search repos` (the CLI subcommand) does not filter reliably — it returns high-star repos regardless. The `stars:>=N` syntax in the REST API also doesn't work. Use `stars:N..M` range syntax in `gh api "/search/repositories?q=...stars:1..500..."` instead. This is why `discover.sh` uses `gh api` directly rather than `gh search repos`. See [references/github-search-api-quirks.md](references/github-search-api-quirks.md) for full details.
 
-2. **0-star repos may be abandoned.** Always check `pushedAt` and `recentCommitCount`. A repo with 0 stars but 10 recent commits is active. A repo with 0 stars and no commits in 60 days is dead.
+8. **`gh search repos` vs `gh api` for sorted search.** `gh search repos --sort stars` sorts descending (most popular first), which is the opposite of what we want. The REST API with `sort=stars&order=asc` correctly returns lowest-starred repos first. Always use `gh api` with explicit `order=asc` for this skill.
 
-3. **"Good first issue" labels are often stale.** Read the issue content — was it opened 6 months ago and commented on last week, or opened 2 days ago? Recency matters.
+9. **`topic:` qualifier surfaces huge repos.** Searching with `topic:ai` or `topic:agent` returns repos with 100K+ stars because GitHub's topic search prioritizes popular repos. Use keyword-based search instead (e.g., `mcp server` as a free-text query) for better distribution across star counts.
 
-4. **Low star count ≠ high opportunity.** A repo with 0 stars, 0 issues, 0 forks, and 1 contributor is probably someone's personal project. Look for repos with *some* activity but low saturation — forks, issues, and recent commits indicate the project is alive and accepting contributions.
-
-5. **README quality is a double signal.** A "thin" README means the project is hard to get into, but it also means a docs contribution would be valuable. Flag both.
-
-6. **The enrichment script times out on large batches.** Default timeout is 120s for 10 repos. For larger batches, increase `--timeout` or reduce `--max-repos`.
+10. **Saturation ratio breaks for low-star repos.** Using `contributors/stars` as a saturation metric produces false "high saturation" for repos with 1 star and 1 contributor (ratio = 1.0). The fix: repos with <50 stars are inherently low-saturation. Only apply the ratio metric to repos with 50+ stars.
 
 ## Verification Checklist
 
@@ -257,3 +253,7 @@ Edit the default keywords in `scripts/discover.sh` or pass `--keywords`:
 - [ ] `bash scripts/discover.sh --max-results 3 | python3 scripts/enrich.py --max-repos 3` returns enriched JSON
 - [ ] Enriched JSON contains `readmeContent`, `contributorCount`, `contributionSignalCount`
 - [ ] `data/watchlist.json` exists (create empty if not: `{"repos": []}`)
+
+## References
+
+- [`references/original-contribscout-evaluation.md`](references/original-contribscout-evaluation.md) — Analysis of the Sworntech-dev/contribscout project that inspired this skill. Documents what was kept, what was discarded, and the key design difference (heuristic scoring vs LLM analysis). Read this before modifying the discovery or scoring logic.

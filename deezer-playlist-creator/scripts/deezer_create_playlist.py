@@ -8,7 +8,7 @@ Input: JSON with {"title": "...", "description": "...", "tracks": [{"title": "..
 Output: Playlist URL and match summary.
 
 Usage:
-  echo '{"title":"My Mix","description":"","tracks":[{"title":"Get Lucky","artist":"Daft Punk"}]}' | python3.14 ~/.hermes/scripts/deezer_create_playlist.py
+  echo '{"title":"My Mix","description":"","tracks":[{"title":"Get Lucky","artist":"Daft Punk"}]}' | DEEZER_ARL="..." python3.14 scripts/deezer_create_playlist.py
 
 Or with Infisical:
   infisical run --projectId <YOUR_PROJECT_ID> --env dev -- python3.14 scripts/deezer_create_playlist.py
@@ -26,7 +26,7 @@ def get_arl():
     arl = os.environ.get("DEEZER_ARL")
     if arl:
         return arl
-    # Fallback: read from Infisical secret file
+    # Fallback: read from secrets file
     secret_path = os.path.expanduser("~/.hermes/secrets/deezer_arl")
     if os.path.exists(secret_path):
         with open(secret_path) as f:

@@ -177,7 +177,9 @@ These products don't have Yale Appliance / J.D. Power / Consumer Reports reliabi
 For major appliances (washers, dryers, refrigerators, dishwashers, ranges) specifically, see the detailed reference files:
 
 - `references/appliance-reliability-data-sources.md` — Key URLs and anchor posts for recurring appliance research (Yale Appliance, CR, etc.)
+- `references/ev-nacs-research-2026.md` — Electric vehicles & Tesla Supercharger (NACS) research methodology, 800V vs 500V charging bottlenecks, and real-world range/reliability sources
 - `references/known-appliance-defects-2025-2026.md` — Documented widespread issues by brand/model
+- `references/mobile-device-protection-asurion-claims.md` — Smartphone battery failure modes, Google Fi / Asurion protection plan coverage structure, and claim filing mechanics
 - `references/retailer-scraping-workarounds.md` — Fallback tactics when Firecrawl fails on big-box sites (Home Depot, Lowe's, Best Buy)
 - `references/price-comparison-notes.md` — Session-captured pricing examples and bundle patterns for appliance pairs
 

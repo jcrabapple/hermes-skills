@@ -62,14 +62,14 @@ Jane Smith
 Senior Director of Product
 TechCorp Inc.
 Phone: (555) 123-4567
-Email: jane.smith@techcorp.com
+Email: jane.smith@example.com
 Relationship: Direct supervisor for 3 years (2020-2023)
 
 John Doe
 VP of Engineering
 Previous Company
 Phone: (555) 234-5678
-Email: john.doe@previous.com
+Email: john.doe@example.com
 Relationship: Cross-functional partner on 5 major projects
 ```
 

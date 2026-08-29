@@ -5,6 +5,8 @@ description: >
   Last.fm (top artists), MusicBrainz (release dates), and Deezer (album art,
   genres, popularity). Triggers on: new music digest, weekly music releases,
   music release report, album release radar.
+related_skills:
+  - lastfm
 ---
 
 # New Music Digest
@@ -15,21 +17,11 @@ Build a weekly new releases report from the user's Last.fm top artists, cross-re
 
 | Source | Purpose | Auth |
 |--------|---------|------|
-| Last.fm | Top artists from listening history | API key |
+| Last.fm | Top artists from listening history | API key (Infisical: `LASTFM_API_KEY`) |
 | MusicBrainz | Release dates, album types | None (User-Agent only) |
 | Deezer | Cover art, genres, fan counts | None |
 
-## Required Environment Variables
-
-Set these before running (e.g. in `~/.hermes/.env`):
-
-```bash
-LASTFM_API_KEY=...           # https://www.last.fm/api/account/create
-LASTFM_USERNAME=...          # your Last.fm username
-AGENTMAIL_API_KEY=...        # https://agentmail.to
-AGENTMAIL_INBOX=...          # sender address, e.g. you@agentmail.to
-DIGEST_RECIPIENT=...         # where to send the digest, e.g. you@example.com
-```
+**Load the `lastfm` skill** for the full Last.fm API reference, endpoint list, and helper functions. The API key and username are in Infisical (project af3b8a09, env dev): `LASTFM_API_KEY`, `LASTFM_USERNAME`.
 
 ## Workflow
 
@@ -38,9 +30,10 @@ DIGEST_RECIPIENT=...         # where to send the digest, e.g. you@example.com
 ```python
 import os, requests
 
+# Load from Infisical (or run via: infisical run --projectId af3b8a09-35ab-4acc-b0ea-c4ef2201eb29 --env dev -- python3.14 script.py)
 LASTFM_KEY = os.environ["LASTFM_API_KEY"]
 BASE_URL = "https://ws.audioscrobbler.com/2.0/"
-USERNAME = os.environ["LASTFM_USERNAME"]
+USERNAME = os.environ.get("LASTFM_USERNAME", "jcrabapple")
 
 def get_top_artists(period, limit=25):
     params = {
@@ -72,9 +65,7 @@ import time, requests
 from datetime import datetime, timedelta
 
 MB_BASE = "https://musicbrainz.org/ws/2/"
-# MusicBrainz requires a descriptive User-Agent (their policy).
-# Use something like "NewMusicDigest/1.0 (your-email@example.com)"
-HEADERS = {"User-Agent": "NewMusicDigest/1.0 (contact@example.com)"}
+HEADERS = {"User-Agent": "HermesAgent/1.0 (your-agent@agentmail.to)"}
 now = datetime.now()
 
 def parse_date(d):
@@ -166,7 +157,7 @@ coming_soon = dedup(all_coming)[:10]
 Deezer has no rate limit on public endpoints. Try chart match first, then album search.
 
 ```python
-import requests
+import deezer_requests as requests  # reuse alias
 
 DEEZER_BASE = "https://api.deezer.com/"
 
@@ -228,6 +219,13 @@ else:
 import os, tempfile, base64, hashlib
 from agentmail import AgentMail
 from datetime import datetime
+
+# Load API key from env (sandbox doesn't inherit env vars automatically)
+env_path = os.path.expanduser("~/.hermes/.env")
+for line in open(env_path):
+    k, _, v = line.strip().partition("=")
+    if k == "AGENTMAIL_API_KEY":
+        os.environ[k] = v
 
 client = AgentMail(api_key=os.environ["AGENTMAIL_API_KEY"])
 today = datetime.now().strftime("%B %d, %Y")
@@ -324,8 +322,8 @@ for cid, path in cover_attachments:
     os.unlink(path)  # clean up temp file
 
 client.inboxes.messages.send(
-    inbox_id=os.environ["AGENTMAIL_INBOX"],
-    to=[os.environ["DIGEST_RECIPIENT"]],
+    inbox_id="your-agent@agentmail.to",
+    to=["you@your-domain.com"],
     subject=f"New Music Digest — {today}",
     text=text,
     html=html,
@@ -342,7 +340,7 @@ print("Email sent successfully.")
 - **MusicBrainz rate limit: 0.35s sleep** between calls or you'll get a 429
 - **Deezer: no rate limit on public endpoints** — use freely for enrichment
 - **Always validate before sending** — if both lists are empty, skip the email and log
-- **MusicBrainz User-Agent policy** — include a real contact (name/email). Anonymous UAs get throttled or blocked
+- **Load AGENTMAIL_API_KEY from `~/.hermes/.env`** — sandbox doesn't inherit env automatically
 
 ## Deezer API Quick Reference
 
@@ -359,4 +357,5 @@ curl "https://api.deezer.com/album/{album_id}"
 
 ## References
 
-- [references/endpoints.md](./references/endpoints.md) — Full Last.fm endpoint reference
+- **`lastfm` skill** — Full Last.fm API endpoint reference, write operations, discovery pipeline, and gotchas. Load with `skill_view(name='lastfm')`.
+- `references/endpoints.md` — Last.fm endpoint quick reference (for this skill's specific needs). For the complete reference, see the `lastfm` skill.

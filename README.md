@@ -74,6 +74,7 @@ All resume and career skills are organized under [`job-search/`](job-search/) fo
 | [`llm-prompt-analysis`](llm-prompt-analysis/) | Analyze external LLM system prompts (leaked, published, or competitor-released) to extract transferable patterns |
 | [`kagi-tools-guide`](kagi-tools-guide/) | Guide for using the kagi-tools Hermes plugin — which tool for what, auth requirements, fallback patterns, known quirks |
 | [`feynman-research-agent`](feynman-research-agent/) | Install and operate the external Feynman CLI for paper reading, literature reviews, audits, and replication |
+| [`agent-reach-setup`](agent-reach-setup/) | Set up Agent Reach for free Instagram, LinkedIn, Reddit, and YouTube scraping via local CLI |
 | [`ai-context-generation`](ai-context-generation/) | Generate compact AI-readable context maps from codebases for feeding to LLMs |
 | [`wiki-ingestion`](wiki-ingestion/) | Ingest research outputs into an interlinked markdown knowledge base for LLM querying |
 | [`parallel-cli`](parallel-cli/) | Agent-native web research using Parallel CLI — multi-page extraction, structured data, screenshots |
@@ -91,13 +92,37 @@ All resume and career skills are organized under [`job-search/`](job-search/) fo
 | [`concert-monitor`](concert-monitor/) | Weekly concert digest for any metro area — configurable venues, multi-platform search, email/Telegram/Discord delivery |
 | [`new-music-digest`](new-music-digest/) | Weekly new releases for your Last.fm top artists — MusicBrainz dates + Deezer cover art/genres, HTML email with inline covers |
 | [`deezer-playlist-creator`](deezer-playlist-creator/) | Create Deezer playlists from any query — similar artists, genre mixes, festival lineups. Three-tier pipeline: public API discovery → GQL search → playlist creation via ARL auth |
-| [`here-now`](here-now/) | Publish any file or folder to a live URL instantly. Static hosting, anonymous (24h) or authenticated (permanent), custom domains |
+| [`here-now`](here-now/) | Publish any file or folder to a live URL instantly. Static hosting, anonymous (24h) or authenticated (permanent), custom domains. Maintained upstream at [heredotnow/skill](https://github.com/heredotnow/skill) |
+| [`overseerr`](overseerr/) | Search, request, and manage media through Overseerr (movies/TV via Radarr/Sonarr) |
+| [`karakeep-bookmarks`](karakeep-bookmarks/) | Interact with Karakeep (Hoarder) self-hosted bookmarks via REST API — search, list, add, manage |
+| [`monid`](monid/) | Work with Monid, the data layer for AI agents — discover, inspect, and run structured data endpoints across the web |
+| [`dynacat-config`](dynacat-config/) | Troubleshoot, configure, and customize Dynacat dashboards — pages, columns, widgets, data sources |
+
+### Health, Home & Personal
+
+| Skill | What it does |
+|-------|-------------|
+| [`health-research`](health-research/) | Evidence-based health research, symptom triage, and doctor-visit preparation |
+| [`home-mead-making`](home-mead-making/) | Home mead making — fermentation science, BJCP mead styles, recipes, troubleshooting, and step-by-step process guidance |
+| [`ebay-listing-evaluation`](ebay-listing-evaluation/) | Evaluate whether an eBay listing or product purchase is a good deal — market research, price comparison, red flags |
+
+### Engineering Methodology
+
+| Skill | What it does |
+|-------|-------------|
+| [`backend-engineering`](backend-engineering/) | Backend engineering methodology — API implementation patterns, service architecture, data modeling, testing strategy |
+| [`frontend-engineering`](frontend-engineering/) | Frontend engineering methodology — component architecture, state management, API integration, responsive layout |
+| [`impeccable-design`](impeccable-design/) | Production-grade frontend design guidance for AI agents — typography, color, layout, motion, and UX writing |
+| [`product-design-and-ux`](product-design-and-ux/) | Define user-facing product behavior from validated evidence — information architecture, task flows, UX writing |
+| [`web-accessibility`](web-accessibility/) | Design, build, and review accessible web interfaces — WCAG patterns, ARIA, keyboard navigation, screen readers |
 
 ### Learning & Education
 
 | Skill | What it does |
 |-------|-------------|
 | [`teaching-workspace`](teaching-workspace/) | Stateful teaching system with a structured workspace — MISSION.md, lessons, reference docs, and learning records. Fluency vs storage strength, zone of proximal development, cross-session continuity |
+| [`skill-factory`](skill-factory/) | Create, evaluate, improve, benchmark, and publish Hermes Agent skills — includes skill-cluster consolidation |
+| [`skill-friction-detector`](skill-friction-detector/) | Evaluate existing skills against recent session transcripts for friction, errors, and missed patterns |
 
 ### Travel
 
@@ -115,17 +140,93 @@ All resume and career skills are organized under [`job-search/`](job-search/) fo
 | [`hermes-agent-skill-authoring`](hermes-agent-skill-authoring/) | Author in-repo SKILL.md files — frontmatter validation, directory placement, design philosophy, anti-patterns, ship checklist, cross-ecosystem import, and pre-publish audit scripts |
 | [`yolo-dev`](yolo-dev/) | Run AI coding agents on disposable repo clones. Clone → delegate → diff → review → apply. Optional container isolation (Podman/Docker). You're always the gatekeeper |
 
-### Research
+### DevOps & System Administration (34 skills)
+
+Operational playbooks for immutable Linux (Aurora/Fedora), services, tunnels, secrets, and troubleshooting. The same skills are also mirrored under category subdirectories (`devops/`, `smart-home/`, etc.) for users who prefer categorized layouts.
 
 | Skill | What it does |
 |-------|-------------|
-| [`deep-research`](deep-research/) | Systematic 4-phase research methodology (broad exploration → deep dive → diversity validation → synthesis). Includes research-prompt construction, delegation patterns, MoA parallel decomposition, and wiki ingestion |
+| [`devops/aurora`](devops/aurora/) | Operating on Aurora Linux (Fedora immutable) with Flatpak, Podman, and Toolbox |
+| [`devops/podman-helper`](devops/podman-helper/) | Podman container management on immutable Linux systems |
+| [`devops/immutable-gui-install`](devops/immutable-gui-install/) | Install non-Flatpak GUI applications on Fedora Silverblue/Kinoite/Aurora |
+| [`devops/waydroid-force-remove`](devops/waydroid-force-remove/) | Force removal of a stuck Waydroid Android container |
+| [`devops/systemd-service-crash-loop-fix`](devops/systemd-service-crash-loop-fix/) | Fix systemd user service crash loops where the binary can't find its runtime |
+| [`devops/systemd-service-fd-exhaustion`](devops/systemd-service-fd-exhaustion/) | Diagnose systemd services hitting Errno 24 (too many open files) |
+| [`devops/expose-local-service`](devops/expose-local-service/) | Run a local web service, persist it with systemd, and expose it via a Cloudflare tunnel |
+| [`devops/cloudflare-temporary-deploy`](devops/cloudflare-temporary-deploy/) | Deploy static sites to temporary live URLs via wrangler |
+| [`devops/ngrok-tunnels`](devops/ngrok-tunnels/) | Configure and manage ngrok tunnels, including TCP tunnels for game servers |
+| [`devops/domain-registration`](devops/domain-registration/) | Check domain availability via registrar APIs |
+| [`devops/porkbun-domain-api`](devops/porkbun-domain-api/) | Register and manage domains via Porkbun's API |
+| [`devops/git-forge-migration`](devops/git-forge-migration/) | Migrate repos between git forges (GitHub/Gitea/Codeberg) |
+| [`devops/nixos-packaging`](devops/nixos-packaging/) | Package apps with Nix flakes, derivations, and modules |
+| [`devops/vps-provisioning`](devops/vps-provisioning/) | Provision and harden a new Linux VPS |
+| [`devops/fly-io`](devops/fly-io/) | Deploy, manage, and debug applications on fly.io |
+| [`devops/infisical-secrets`](devops/infisical-secrets/) | Infisical self-hosted secrets management — CLI auth, secrets sync, service setup |
+| [`devops/mattermost-gateway-setup`](devops/mattermost-gateway-setup/) | Set up a Mattermost gateway or server |
+| [`devops/discord-not-responding`](devops/discord-not-responding/) | Diagnose Hermes Agent Discord gateway not responding to messages |
+| [`devops/platform-config-audit`](devops/platform-config-audit/) | Audit Telegram, Discord, Signal, and other messaging platform configurations |
+| [`signal-gateway-guide`](signal-gateway-guide/) | Hermes Agent's built-in Signal gateway for automatic two-way messaging (top-level skill) |
+| [`devops/kagi-web-backend`](devops/kagi-web-backend/) | Add or maintain Kagi CLI as a web search/extract backend |
+| [`devops/kimi-k3-openrouter`](devops/kimi-k3-openrouter/) | Consult Kimi K3 via OpenRouter for code review or feedback |
+| [`devops/moonshot-balance-check`](devops/moonshot-balance-check/) | Check Moonshot API account balance and send a Telegram notification |
+| [`devops/webhook-subscriptions`](devops/webhook-subscriptions/) | Webhook subscriptions: event-driven agent runs |
+| [`devops/cron-llm-wrapper-audit`](devops/cron-llm-wrapper-audit/) | Detect and fix the "LLM-wrapping-cron-job" anti-pattern |
+| [`devops/nightly-system-log-review`](devops/nightly-system-log-review/) | Review system/app logs for errors over the last 24 hours, filter noise, deliver a consolidated report |
+| [`devops/web-asset-cache-troubleshooting`](devops/web-asset-cache-troubleshooting/) | Fix stale PWA service worker cache or Docker build cache |
+| [`devops/service-stale-code-after-upgrade`](devops/service-stale-code-after-upgrade/) | Diagnose service crashes with TypeError after code upgrades |
+| [`devops/transcript-persistence-debugging`](devops/transcript-persistence-debugging/) | Diagnose transcript lag or FTS history warnings |
+| [`devops/mobile-viewport-fit`](devops/mobile-viewport-fit/) | Make full-screen web apps fit mobile screens (fixed header + flexible content patterns) |
+| [`devops/browser-tool-failures`](devops/browser-tool-failures/) | Diagnose browser_navigate / browser_snapshot / browser_click failures on Aurora Linux |
+| [`devops/avoid-path-confusion`](devops/avoid-path-confusion/) | Never confuse API endpoint paths with filesystem paths when patching files |
+| [`devops/sdlc-review`](devops/sdlc-review/) | Review Kanban handoffs and route verified outcomes |
+| [`cron-debugging`](cron-debugging/) | Systematic diagnosis of Hermes Agent cron job issues (top-level skill) |
+
+### Smart Home
+
+| Skill | What it does |
+|-------|-------------|
+| [`smart-home/home-assistant-setup`](smart-home/home-assistant-setup/) | Install or reverse-proxy Home Assistant |
+| [`smart-home/home-assistant-hermes-voice-pipeline`](smart-home/home-assistant-hermes-voice-pipeline/) | Debug the Hermes + Harper HA voice pipeline |
+| [`smart-home/home-assistant-music-integration`](smart-home/home-assistant-music-integration/) | Set up Music Assistant and HA streaming music |
+
+### GitHub & Agent Tooling
+
+| Skill | What it does |
+|-------|-------------|
+| [`gh-cli`](gh-cli/) | GitHub CLI (gh) comprehensive reference — repos, issues, PRs, Actions, releases, gists, codespaces |
+| [`github-workflow`](github-workflow/) | GitHub agent workflows — auth setup, PR lifecycle, code review, issues, releases |
+| [`computer-use`](computer-use/) | Drive the user's desktop in the background — clicking, typing, scrolling, dragging — without stealing focus |
+| [`coding-agent-cli`](coding-agent-cli/) | Delegate coding tasks to external CLI agents — Claude Code, Codex, OpenCode, Gemini CLI |
+| [`hermes-backup-pipeline`](hermes-backup-pipeline/) | Nightly backup pipeline using `hermes backup -q` + skills/ copy + git push |
+| [`hermes-desktop-plugins`](hermes-desktop-plugins/) | Write desktop app plugins that add UI panes and commands |
+| [`hermes-kanban-workflow`](hermes-kanban-workflow/) | Hermes Kanban workflow playbook for orchestrator and worker roles |
+| [`hermes-themes`](hermes-themes/) | Author a Hermes color theme that skins every surface |
+| [`openrouter-advisor-pattern`](openrouter-advisor-pattern/) | Primary model delegates ambiguous decisions to a senior advisor model mid-inference |
+| [`spend-dashboard`](spend-dashboard/) | Hermes cost & usage analytics — dashboard, CLI, pricing overrides, unpriced-model diagnosis |
+
+### Social Media Tooling (category layout)
+
+| Skill | What it does |
+|-------|-------------|
+| [`social-media/praw-subreddit-listings`](social-media/praw-subreddit-listings/) | List and search subreddits via PRAW's Subreddits class |
+| [`social-media/social-media-scraping`](social-media/social-media-scraping/) | Scrape social media (Twitter/X, Reddit, Instagram) — tool selection and etiquette |
 
 ### Hermes Ecosystem
 
 | Skill | What it does |
 |-------|-------------|
 | [`hermes-community-registry`](hermes-community-registry/) | Search, filter, evaluate, and install community skills/plugins/tools from the babylondreams.de registry — 490+ entries synced from Discord, bundled Python search script, evaluation checklist |
+| [`dogfood/hermes-agent-setup`](dogfood/hermes-agent-setup/) | Help users configure Hermes Agent — setup wizard, models/providers, tools, skills, voice, gateways |
+| [`dogfood/hermes-audit`](dogfood/hermes-audit/) | Audit Hermes Agent tools, skills, cron jobs, model routing, config, memory, and disk usage |
+| [`dogfood/hermes-optional-skills`](dogfood/hermes-optional-skills/) | Discover, inspect, evaluate, and install optional Hermes Agent skills not bundled by default |
+
+### Career (beyond job search)
+
+| Skill | What it does |
+|-------|-------------|
+| [`career/acquisition-offer-evaluation`](career/acquisition-offer-evaluation/) | Evaluate an offer received when your company is acquired — equity, retention, negotiation |
+| [`career/hiring-manager-prep`](career/hiring-manager-prep/) | Prepare for a specific meeting with a named interviewer — company and person research, talking points |
+| [`career/job-listing-investigation`](career/job-listing-investigation/) | Investigate job listings to identify the hiring company and find free alternative application channels |
 
 ### Recommended External Skills
 

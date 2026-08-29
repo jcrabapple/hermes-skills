@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Mastodon signup approval assistant for dmv.community.
+"""Mastodon signup approval assistant for your.instance.
 
 Fetches pending account registrations, classifies them based on whether
 the invite request mentions a DMV-area location, auto-rejects clear spam,
-auto-approves DMV-area applicants, and escalates borderline cases to Jason.
+auto-approves DMV-area applicants, and escalates borderline cases to the user.
 
 DMV area = Maryland, Virginia, Washington DC, and nearby areas.
 
@@ -20,7 +20,14 @@ import urllib.error
 import uuid
 from datetime import datetime, timezone
 
-INSTANCE = "dmv.community"
+# Path to the disposable email domains blocklist from the canonical community repo:
+# https://github.com/disposable-email-domains/disposable-email-domains
+# Refreshed weekly via cron. Contains 8,200+ domains.
+DISPOSABLE_DOMAINS_FILE = os.path.expanduser(
+    "~/.hermes/skills/social-media/mastodon-admin/data/disposable_email_domains.txt"
+)
+
+INSTANCE = "your.instance"
 API_BASE = f"https://{INSTANCE}/api/v1"
 TOKEN_FILE = os.path.expanduser("~/.hermes/secrets/mastodon_token")
 
@@ -181,6 +188,9 @@ SPAM_PHRASES = [
     r'commissions?\s+open',
     r'comms?\s+open',
     r'boost\s+my\s+',
+    # C-suite / executive self-promotion (no DMV connection)
+    r'\bCEO\s+(of|at)\b',
+    r'\bhead\s+of\b',
 ]
 
 SPAM_TOPICS = [
@@ -190,6 +200,8 @@ SPAM_TOPICS = [
     # vtuber / streaming promotion (common Mastodon spam on local instances)
     r'\bvtuber\b', r'\benvtuber\b', r'envtube',
     r'\bstan\s+account\b',
+    # C-suite / business self-promotion with no local connection
+    r'\bceo\b',
 ]
 
 NON_DMV_LOCATIONS = [
@@ -261,7 +273,7 @@ NON_DMV_LOCATIONS = [
 # but "it's ok" / "coffee or tea" / "email me" never match. Codes that double
 # as everyday words — in, ok, or, me, hi, la, ma, mo, oh, co, ms, id — are
 # deliberately ABSENT: a false negative is cheap (the account escalates to
-# Jason or gets caught by another signal), a false rejection loses a real
+# the user or gets caught by another signal), a false rejection loses a real
 # neighbor. Added 2026-08-04 after "hejzul" was mis-flagged "Non-DMV: in, ok"
 # for the English words in "ok, not in the profile".
 NON_DMV_ABBREVIATIONS = [
@@ -285,9 +297,18 @@ SPAM_EMAIL_DOMAINS = {
     # .nf disposable domains
     'free.nf', 'spammail.free.nf', 'cc.spammail.free.nf',
     # Anonymous/disposable domains seen in the wild
-    'onionmail.org', '2mail.co', 'mail2tor.co',
+    'onionmail.org', '2mail.co', 'sontunca.com', 'mail2tor.co', 'choigi.com',
+    # tmailor.com-family disposable (seen 2026-08-03: miocmk@<disposable-domain>, Tor exit IP)
+    'benphim.com', 'benphim.net',
     # .money TLD throwaway subdomains (seen 2026-07-09: sphinx.launders.money)
     'sphinx.launders.money',
+    # Random-subdomain disposable providers
+    'vtx.pbhak.dev',
+    # Vortex temp email domains (dash.dino.icu verified disposable via verifymail.io, 2026-08-08)
+    'dash.dino.icu',
+    # mimimail.me — disposable inbox (seen 2026-08-27: bawyw_zapanev, Tor exit IP
+    # 192.42.116.52); NOT in the upstream disposable-email-domains list as of that date
+    'mimimail.me',
 }
 
 # Substrings that, if found in the email domain, indicate spam/disposable.
@@ -300,15 +321,41 @@ SPAM_EMAIL_DOMAIN_SUBSTRINGS = [
     # these disposable schemes. ".money" TLD is heavily abused for one-off
     # throwaway inboxes — block the whole TLD substring.
     'launders', '.money',
+    # Random-subdomain disposable providers (e.g. vtx.pbhak.dev)
+    'pbhak',
 ]
 
-ADMIN_ACCOUNT_ID = os.environ.get("MASTODON_ADMIN_ID", "")
+ADMIN_ACCOUNT_ID = "your-account-id"
+
+# Cache the disposable domain set so we only load once per run
+_disposable_domains_cache = None
+
+
+def load_disposable_domains():
+    """Load disposable email domains from the canonical blocklist file.
+
+    Combines domains from https://github.com/disposable-email-domains/disposable-email-domains
+    (refreshed weekly) with the hardcoded SPAM_EMAIL_DOMAINS set for manually added entries
+    that haven't made it into the upstream list yet.
+    """
+    global _disposable_domains_cache
+    if _disposable_domains_cache is not None:
+        return _disposable_domains_cache
+    domains = set(SPAM_EMAIL_DOMAINS)
+    if os.path.exists(DISPOSABLE_DOMAINS_FILE):
+        with open(DISPOSABLE_DOMAINS_FILE) as f:
+            for line in f:
+                line = line.strip()
+                if line and not line.startswith('#'):
+                    domains.add(line.lower())
+    else:
+        print(f"WARNING: {DISPOSABLE_DOMAINS_FILE} not found — using hardcoded set only",
+              file=__import__('sys').stderr)
+    _disposable_domains_cache = domains
+    return domains
 
 
 def load_token():
-    token = os.environ.get("MASTODON_TOKEN")
-    if token:
-        return token
     with open(TOKEN_FILE) as f:
         return f.read().strip()
 
@@ -380,7 +427,7 @@ def classify_account(account):
     # English words (in/or/me/ok...) can never trigger a rejection.
     non_dmv_matches += find_matches(invite_request, NON_DMV_ABBREVIATIONS, case_sensitive=True)
     username_dmv_matches = find_matches(username_lower, DMV_USERNAME_PATTERNS)
-    is_spam_email = email_domain in SPAM_EMAIL_DOMAINS
+    is_spam_email = email_domain in load_disposable_domains()
     # Also check for spam keywords anywhere in the email domain
     if not is_spam_email and email_domain:
         for substr in SPAM_EMAIL_DOMAIN_SUBSTRINGS:
@@ -388,6 +435,12 @@ def classify_account(account):
                 is_spam_email = True
                 email_domain = f"{email_domain} (matched: {substr})"
                 break
+
+    # Reject if disposable email — spammer incentive outweighs location signal.
+    # This fires BEFORE DMV-area matches: AI-generated invite text that mentions
+    # DMV locations should never override a known disposable email domain.
+    if is_spam_email:
+        return {"action": "reject", "reason": f"Disposable email domain: {email_domain}"}
 
     # Primary: invite text mentions a DMV location.
     if dmv_matches:
@@ -398,10 +451,6 @@ def classify_account(account):
     # check by hiding a real location in invite text.
     if non_dmv_matches:
         return {"action": "reject", "reason": f"Non-DMV location: {', '.join(non_dmv_matches[:2])}"}
-
-    # Reject if disposable email — spammer incentive outweighs location signal.
-    if is_spam_email:
-        return {"action": "reject", "reason": f"Disposable email domain: {email_domain}"}
 
     # Reject obvious spam indicators even if username looks DMV-local.
     if len(all_spam_matches) >= 2:
@@ -460,11 +509,11 @@ def fetch_pending_accounts(limit=100, max_pages=20):
     Api::V1::Admin::AccountsController::FILTER_PARAMS, so `?status=pending`
     is stripped by params.permit and the controller silently falls back to
     its defaults — {origin: 'local', status: 'active'} — i.e. every active
-    local account, ordered id DESC. That is why the old query returned a
-    page of already-approved accounts: it was never filtering at all. It
-    only appeared to work because new signups have the highest IDs and land
-    at the top of the window; a burst of newer accounts would silently push
-    an unactioned signup out of view.
+    local account, ordered id DESC. That is why the old query returned 40
+    already-approved accounts: it was never filtering at all. It only
+    appeared to work because new signups have the highest IDs and land at
+    the top of the window; a burst of 40+ newer accounts would silently
+    push an unactioned signup out of view.
 
     `pending=true` is the param that actually maps to status='pending'
     (AccountFilter -> User.pending -> approved = false). Verified against
@@ -576,7 +625,7 @@ def main():
                 "email": email, "invite_request": invite_request[:300],
                 "ip": ip, "created_at": created_at,
                 "action": "escalated", "reason": decision["reason"],
-                "admin_url": f"https://dmv.community/admin/accounts/{account_id}",
+                "admin_url": f"https://your.instance/admin/accounts/{account_id}",
             })
 
     print(json.dumps({

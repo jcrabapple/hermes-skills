@@ -1,7 +1,7 @@
 ---
 name: mastodon-admin
 description: >-
-  Administer the dmv.community Mastodon instance: view and manage user reports,
+  Administer the your.instance Mastodon instance: view and manage user reports,
   suspend/silence rule-breaking accounts, resolve reports, and escalate
   ambiguous cases to the instance owner. Use when checking or acting on
   Mastodon moderation reports.
@@ -20,7 +20,7 @@ triggers:
 
 # Mastodon Admin Skill
 
-Moderate the **dmv.community** Mastodon instance via the admin API. The access
+Moderate the **your.instance** Mastodon instance via the admin API. The access
 token at `~/.hermes/secrets/mastodon_token` requires admin-level OAuth scopes
 (`admin:read:reports`, `admin:write:reports`, `admin:read:accounts`,
 `admin:write:accounts`). If the token was created without these scopes, admin
@@ -30,8 +30,8 @@ endpoints return 403 — see **Pitfalls** for the regeneration procedure.
 
 | Key | Value |
 |-----|-------|
-| Instance | `dmv.community` |
-| API base | `https://dmv.community/api/v1/admin/` |
+| Instance | `your.instance` |
+| API base | `https://your.instance/api/v1/admin/` |
 | Token file | `~/.hermes/secrets/mastodon_token` |
 | Admin account | `@admin@your.instance` (ID: `your-account-id`) |
 | Instance rules | 9 rules (see below) |
@@ -53,7 +53,7 @@ nested inside python3 `-c` strings that also use double quotes. Always pipe
 curl output to a temp file first, then parse with python3:
 
 ```bash
-curl -sS "https://dmv.community/api/v1/admin/reports" \
+curl -sS "https://your.instance/api/v1/admin/reports" \
   -H "Authorization: Bearer $TOK" > /tmp/reports.json
 python3 -c "import json; data=json.load(open('/tmp/reports.json')); ..."
 ```
@@ -77,7 +77,7 @@ python3 -c "import json; data=json.load(open('/tmp/reports.json')); ..."
 ### List Reports
 
 ```bash
-curl -sS "https://dmv.community/api/v1/admin/reports?resolved=false&limit=20" \
+curl -sS "https://your.instance/api/v1/admin/reports?resolved=false&limit=20" \
   -H "Authorization: Bearer $TOK" > /tmp/reports.json
 ```
 
@@ -118,35 +118,35 @@ Key fields:
 ### Get Single Report
 
 ```bash
-curl -sS "https://dmv.community/api/v1/admin/reports/$REPORT_ID" \
+curl -sS "https://your.instance/api/v1/admin/reports/$REPORT_ID" \
   -H "Authorization: Bearer $TOK"
 ```
 
 ### Assign Report to Self
 
 ```bash
-curl -sS -X POST "https://dmv.community/api/v1/admin/reports/$REPORT_ID/assign_to_self" \
+curl -sS -X POST "https://your.instance/api/v1/admin/reports/$REPORT_ID/assign_to_self" \
   -H "Authorization: Bearer $TOK"
 ```
 
 ### Unassign Report
 
 ```bash
-curl -sS -X POST "https://dmv.community/api/v1/admin/reports/$REPORT_ID/unassign" \
+curl -sS -X POST "https://your.instance/api/v1/admin/reports/$REPORT_ID/unassign" \
   -H "Authorization: Bearer $TOK"
 ```
 
 ### Resolve Report
 
 ```bash
-curl -sS -X POST "https://dmv.community/api/v1/admin/reports/$REPORT_ID/resolve" \
+curl -sS -X POST "https://your.instance/api/v1/admin/reports/$REPORT_ID/resolve" \
   -H "Authorization: Bearer $TOK"
 ```
 
 ### Reopen Report
 
 ```bash
-curl -sS -X POST "https://dmv.community/api/v1/admin/reports/$REPORT_ID/reopen" \
+curl -sS -X POST "https://your.instance/api/v1/admin/reports/$REPORT_ID/reopen" \
   -H "Authorization: Bearer $TOK"
 ```
 
@@ -156,7 +156,7 @@ This is the key endpoint for moderating users. Actions include warnings,
 silencing, and suspension.
 
 ```bash
-curl -sS -X POST "https://dmv.community/api/v1/admin/accounts/$ACCOUNT_ID/action" \
+curl -sS -X POST "https://your.instance/api/v1/admin/accounts/$ACCOUNT_ID/action" \
   -H "Authorization: Bearer $TOK" \
   -F "type=suspend" \
   -F "warning=0"
@@ -181,7 +181,7 @@ curl -sS -X POST "https://dmv.community/api/v1/admin/accounts/$ACCOUNT_ID/action
 ### Get Admin Account Info
 
 ```bash
-curl -sS "https://dmv.community/api/v1/admin/accounts/$ACCOUNT_ID" \
+curl -sS "https://your.instance/api/v1/admin/accounts/$ACCOUNT_ID" \
   -H "Authorization: Bearer $TOK"
 ```
 
@@ -191,7 +191,7 @@ Returns detailed account info including `suspended`, `silenced`, `sensitized`,
 ### List Admin Accounts
 
 ```bash
-curl -sS "https://dmv.community/api/v1/admin/accounts?origin=local&limit=20" \
+curl -sS "https://your.instance/api/v1/admin/accounts?origin=local&limit=20" \
   -H "Authorization: Bearer $TOK"
 ```
 
@@ -203,7 +203,7 @@ When reviewing reports, classify each into one of these categories:
 
 ### Auto-Action (Clear Violations)
 
-Act immediately without consulting Jason:
+Act immediately without consulting the user:
 
 | Rule | Violation Examples | Action |
 |------|-------------------|--------|
@@ -215,9 +215,9 @@ Act immediately without consulting Jason:
 
 **After acting:** Resolve the report with a comment documenting the action taken.
 
-### Escalate to Jason (Ambiguous Cases)
+### Escalate to the user (Ambiguous Cases)
 
-Do NOT auto-act. Instead, send a notification to Jason with the report details.
+Do NOT auto-act. Instead, send a notification to the user with the report details.
 
 | Scenario | Why Escalate |
 |----------|-------------|
@@ -230,7 +230,7 @@ Do NOT auto-act. Instead, send a notification to Jason with the report details.
 | Disputes between users | Both sides need review |
 | Repeat reporter patterns | May be weaponizing reports |
 
-**Escalation message format** (send to Jason via the cron job's delivery channel):
+**Escalation message format** (send to the user via the cron job's delivery channel):
 
 ```
 ⚠️ MASTODON REPORT NEEDS REVIEW
@@ -245,7 +245,7 @@ Comment: $comment
 Reported status content:
 $status_content
 
-Link: https://dmv.community/admin/reports/$ID
+Link: https://your.instance/admin/reports/$ID
 ```
 
 ### Dismiss (No Action Needed)
@@ -300,11 +300,11 @@ Output (JSON on stdout):
 
 ## New User Welcome Bot
 
-dmv.community has a welcome message stored in Jason's Obsidian vault at
+your.instance has a welcome message stored in the user's Obsidian vault at
 `~/Documents/Obsidian Vault/General/DMV.Community welcome message.md`.
 
 A monitoring script at `scripts/mastodon_welcome.py` sends this as a DM to
-every newly approved local account from Jason's admin account.
+every newly approved local account from the user's admin account.
 
 ### What It Does
 
@@ -317,7 +317,7 @@ every newly approved local account from Jason's admin account.
 4. Sends a personalized welcome DM (visibility=direct) to each new user,
    mentioning them so they get a notification
 5. Records the account ID in the state file to prevent duplicate welcomes
-6. Skips Jason's own admin account
+6. Skips the user's own admin account
 
 ### The Welcome Message
 
@@ -345,8 +345,8 @@ DMs in Mastodon are just statuses with `visibility=direct`. To ensure the
 recipient sees it in their notifications, mention them with `@username`:
 
 ```bash
-curl -sS -X POST "https://dmv.community/api/v1/statuses" \
-  -H "Authorization: Bearer *** \
+curl -sS -X POST "https://your.instance/api/v1/statuses" \
+  -H "Authorization: Bearer $TOK" \
   -F "status=@newuser Welcome to DMV.Community! ..." \
   -F "visibility=direct"
 ```
@@ -361,7 +361,7 @@ log in.
 
 ## Signup Approval Assistant
 
-dmv.community requires approval for new signups. The instance is restricted to
+your.instance requires approval for new signups. The instance is restricted to
 people in the **DMV area** (DC, Maryland, Virginia, and nearby regions).
 
 A monitoring script at `scripts/mastodon_signups.py` handles this automatically:
@@ -376,7 +376,7 @@ A monitoring script at `scripts/mastodon_signups.py` handles this automatically:
    - **Approve**: Invite request mentions a DMV-area location (city, county, state, or "DMV")
    - **Reject**: Non-DMV location mentioned, disposable email domain, spam indicators, or empty request
    - **Escalate**: Has text but no DMV mention and no clear spam (borderline case)
-3. Auto-acts on approve/reject, escalates the rest to Jason
+3. Auto-acts on approve/reject, escalates the rest to the user
 4. Treats 403 on approve/reject as "already done" (success)
 5. Reports `filter_faults` — an `approved=True` row coming back from a
    `pending=true` query means the server-side filter regressed. Should be 0.
@@ -395,15 +395,21 @@ The script checks invite requests against:
 
 ### Spam Detection
 
+The script checks email domains against the canonical community blocklist from
+[disposable-email-domains/disposable-email-domains](https://github.com/disposable-email-domains/disposable-email-domains)
+(8,200+ domains). The list is stored at `data/disposable_email_domains.txt` and
+refreshed weekly via cron.
+
+- **Canonical list** — `data/disposable_email_domains.txt`: loaded at runtime by `load_disposable_domains()`. One domain per line, refreshed weekly.
+- **Manual additions** — `SPAM_EMAIL_DOMAINS` set in the script: domains added manually that haven't made it into the upstream list yet. The loader merges these with the canonical list.
+- **Substring matching** — `SPAM_EMAIL_DOMAIN_SUBSTRINGS`: catches domain variants (e.g., `spammail`, `tempmail`, `guerrilla`, `.money`).
+- **When a new disposable domain slips through**, first check if the upstream list already has it (it refreshes weekly). If not, add it to `SPAM_EMAIL_DOMAINS` in both copies of `mastodon_signups.py`.
 - Generic templated phrases ("looking to connect with others", "join a friendly community")
 - Crypto/SEO/marketing keywords
-- Disposable email domains — checked two ways:
-  - Exact match against `SPAM_EMAIL_DOMAINS` set (tmail.lt, guerrillamail.com, free.nf, onionmail.org, 2mail.co, etc.)
-  - Substring match against `SPAM_EMAIL_DOMAIN_SUBSTRINGS` list (spammail, tempmail, tmpmail, throwaway, disposable, fakeinbox, mailnesia, guerrilla, 10minutemail) — catches domain variants like `cc.spammail.free.nf`
-  - When a new disposable domain slips through (user had to manually reject), add it to BOTH the `SPAM_EMAIL_DOMAINS` set in `mastodon_signups.py` AND check if a substring would catch variants. Update both script copies: `~/.hermes/scripts/mastodon_signups.py` and `~/.hermes/skills/social-media/mastodon-admin/scripts/mastodon_signups.py`
 - Non-DMV locations — both international AND US:
   - International: UK, Germany, Brazil, Vietnam, Nigeria, Canada, etc.
-  - US states/cities outside DMV: all 50 states with abbreviations, plus major cities (San Diego, New York, Chicago, Seattle, Miami, etc.)
+  - US states/cities outside DMV: all 50 states plus major cities (San Diego, New York, Chicago, Seattle, Miami, etc.)
+  - **Two-letter codes match UPPERCASE-only** (`NON_DMV_ABBREVIATIONS`, checked against original text): "Austin, TX" rejects, but lowercase `in`/`ok`/`or`/`me`/`hi`/`la`/`ma`/`mo`/`oh`/`co`/`ms`/`id` can NEVER reject because they're common English words. False negatives are cheap (account escalates to the user); false rejections are not. Added 2026-08-04 after `hejzul` was mis-flagged "Non-DMV: in, ok". Same rule applies to DMV abbreviations (`DMV_STATE_ABBREVIATIONS`): lowercase `va`/`de`/`pa` don't auto-approve (Spanish/French words), uppercase MD/VA/DC/WV/DE/PA do.
 
 ### Running
 
@@ -419,29 +425,47 @@ Output is JSON on stdout. The cron job agent formats it for delivery.
 # List pending accounts — v1 permits only the LEGACY BOOLEAN filters, so
 # `status=pending` is silently dropped and you get every active local
 # account instead. `pending=true` is the one that filters (limit caps at 100).
-curl -sS "https://dmv.community/api/v1/admin/accounts?pending=true&limit=100" \
+curl -sS "https://your.instance/api/v1/admin/accounts?pending=true&limit=100" \
   -H "Authorization: Bearer $TOK"
 
 # Equivalent on v2, which does accept status=
-curl -sS "https://dmv.community/api/v2/admin/accounts?status=pending&limit=100" \
+curl -sS "https://your.instance/api/v2/admin/accounts?status=pending&limit=100" \
   -H "Authorization: Bearer $TOK"
 
 # Approve an account
-curl -sS -X POST "https://dmv.community/api/v1/admin/accounts/$ACCOUNT_ID/approve" \
+curl -sS -X POST "https://your.instance/api/v1/admin/accounts/$ACCOUNT_ID/approve" \
   -H "Authorization: Bearer $TOK"
 
 # Reject an account
-curl -sS -X POST "https://dmv.community/api/v1/admin/accounts/$ACCOUNT_ID/reject" \
+curl -sS -X POST "https://your.instance/api/v1/admin/accounts/$ACCOUNT_ID/reject" \
   -H "Authorization: Bearer $TOK" \
   -F "comment=Spam - no DMV area mentioned"
 ```
 
-**Pitfall:** The approve endpoint returns 403 "This action is not allowed" when
-the account is already approved. This is NOT a permission error - treat 403 on
-approve as "already done" (success).
+**Pitfall:** The approve or reject endpoints return 403 "This action is not allowed" when
+the account has already been actioned (approved or rejected). This is NOT a permission error - treat 403 on
+these endpoints as "already done" (success).
+
+**Pitfall:** `MASTODON_TOKEN` env var may not persist reliably across `terminal()` calls. When making manual API calls via `terminal()` that require `MASTODON_TOKEN`, ensure you explicitly load the token from `~/.hermes/secrets/mastodon_token` (e.g., `TOKEN=$(cat ~/.hermes/secrets/mastodon_token)`) to avoid authentication failures. A 403 Forbidden error might indicate an empty token, not necessarily that the action was already performed.
 
 **Pitfall:** Rate limiting. Space approve/reject calls 2+ seconds apart to avoid
 cascading 403s. The script handles this automatically.
+
+**Pitfall — Invited-account spam ring bypass (2026-08-10):** Spammers use AI-generated
+invite requests that mention DMV locations to get approved, then immediately invite
+disposable-email spam accounts. Invited accounts have `invite_request: null` and bypass
+the signup approval queue. Defense layers:
+
+1. **Disposable email check fires BEFORE DMV-area match** in `classify_account()`.
+   A convincing invite request mentioning "Virginia" should never override a known
+   disposable email domain. Fixed 2026-08-10 (was: DMV check first).
+
+2. **Welcome script screens for disposable emails.** `mastodon_welcome.py` now skips
+   accounts with email domains in `SPAM_EMAIL_DOMAINS` and logs them as `skipped_spam`.
+   This catches invited spam accounts that bypassed the signup monitor.
+
+3. **When you manually suspend a spammer**, also check their `invited_by_account_id`.
+   If the inviter used a disposable email or has other spam indicators, suspend them too.
 
 
 ## Extended Reference

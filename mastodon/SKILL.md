@@ -1,7 +1,7 @@
 ---
 name: mastodon
 description: >-
-  Post to Mastodon via the dmv.community API. Supports text statuses, media
+  Post to Mastodon via the your.instance API. Supports text statuses, media
   attachments, polls, content warnings, scheduled posts, visibility control,
   and thread creation. Use when the user asks to post/toot to Mastodon.
 tags:
@@ -17,16 +17,16 @@ triggers:
 
 # Mastodon Skill
 
-Post statuses, media, and threads to the user's Mastodon instance at **dmv.community**.
+Post statuses, media, and threads to the user's Mastodon instance at **your.instance**.
 
 ## Configuration
 
 | Key | Value |
 |-----|-------|
-| Instance | `dmv.community` |
-| API base | `https://dmv.community/api/v1/` |
+| Instance | `your.instance` |
+| API base | `https://your.instance/api/v1/` |
 | Token file | `~/.hermes/secrets/mastodon_token` |
-| Account | `@your-handle@your.instance` |
+| Account | `@admin@your.instance` |
 | Max characters | **1989** |
 | Max media attachments | 4 |
 | Image size limit | 16 MB |
@@ -57,7 +57,7 @@ Authorization: Bearer $TOKEN
 ### Post a Status
 
 ```bash
-curl -sS -X POST "https://dmv.community/api/v1/statuses" \
+curl -sS -X POST "https://your.instance/api/v1/statuses" \
   -H "Authorization: Bearer $TOKEN" \
   -F "status=Your post text here" \
   -F "visibility=public"
@@ -83,7 +83,7 @@ curl -sS -X POST "https://dmv.community/api/v1/statuses" \
 ### Upload Media
 
 ```bash
-curl -sS -X POST "https://dmv.community/api/v1/media" \
+curl -sS -X POST "https://your.instance/api/v1/media" \
   -H "Authorization: Bearer $TOKEN" \
   -F "file=@/path/to/image.png" \
   -F "description=Alt text for accessibility"
@@ -97,13 +97,13 @@ For images, always include `description` (alt text) when known.
 
 ```bash
 # 1. Upload
-MEDIA_ID=$(curl -sS -X POST "https://dmv.community/api/v1/media" \
+MEDIA_ID=$(curl -sS -X POST "https://your.instance/api/v1/media" \
   -H "Authorization: Bearer $TOKEN" \
   -F "file=@/path/to/image.png" \
   -F "description=Alt text" | python3 -c "import sys,json; print(json.load(sys.stdin)['id'])")
 
 # 2. Post with media
-curl -sS -X POST "https://dmv.community/api/v1/statuses" \
+curl -sS -X POST "https://your.instance/api/v1/statuses" \
   -H "Authorization: Bearer $TOKEN" \
   -F "status=Check out this image!" \
   -F "media_ids[]=$MEDIA_ID"
@@ -115,13 +115,13 @@ Post the first status, capture its `id` from the JSON response, then post each s
 
 ```bash
 # First post
-STATUS1=$(curl -sS -X POST "https://dmv.community/api/v1/statuses" \
+STATUS1=$(curl -sS -X POST "https://your.instance/api/v1/statuses" \
   -H "Authorization: Bearer $TOKEN" \
   -F "status=Thread part 1/3")
 ID1=$(echo "$STATUS1" | python3 -c "import sys,json; print(json.load(sys.stdin)['id'])")
 
 # Reply (part 2)
-STATUS2=$(curl -sS -X POST "https://dmv.community/api/v1/statuses" \
+STATUS2=$(curl -sS -X POST "https://your.instance/api/v1/statuses" \
   -H "Authorization: Bearer $TOKEN" \
   -F "status=Thread part 2/3" \
   -F "in_reply_to_id=$ID1")
@@ -133,7 +133,7 @@ ID2=$(echo "$STATUS2" | python3 -c "import sys,json; print(json.load(sys.stdin)[
 ### Post a Poll
 
 ```bash
-curl -sS -X POST "https://dmv.community/api/v1/statuses" \
+curl -sS -X POST "https://your.instance/api/v1/statuses" \
   -H "Authorization: Bearer $TOKEN" \
   -F "status=What's the best?" \
   -F "poll[options][]=Option A" \
@@ -146,7 +146,7 @@ curl -sS -X POST "https://dmv.community/api/v1/statuses" \
 ### Schedule a Post
 
 ```bash
-curl -sS -X POST "https://dmv.community/api/v1/statuses" \
+curl -sS -X POST "https://your.instance/api/v1/statuses" \
   -H "Authorization: Bearer $TOKEN" \
   -F "status=This is a scheduled post" \
   -F "scheduled_at=2026-06-24T09:00:00.000Z"
@@ -160,7 +160,7 @@ Mastodon supports editing existing posts via PUT (not POST). Same params as
 creating, but overwrites the status content.
 
 ```bash
-curl -sS -X PUT "https://dmv.community/api/v1/statuses/$STATUS_ID" \
+curl -sS -X PUT "https://your.instance/api/v1/statuses/$STATUS_ID" \
   -H "Authorization: Bearer $TOKEN" \
   -F "status=Edited text here"
 ```
@@ -175,7 +175,7 @@ issue as posting — use the helper script or a small Python script with
 import requests
 TOKEN = open(os.path.expanduser("~/.hermes/secrets/mastodon_token")).read().strip()
 resp = requests.put(
-    f"https://dmv.community/api/v1/statuses/{STATUS_ID}",
+    f"https://your.instance/api/v1/statuses/{STATUS_ID}",
     headers={"Authorization": f"Bearer {TOKEN}"},
     data={"status": new_text},
 )
@@ -188,7 +188,7 @@ same as for new posts (max 1989).
 ### Delete a Status
 
 ```bash
-curl -sS -X DELETE "https://dmv.community/api/v1/statuses/$STATUS_ID" \
+curl -sS -X DELETE "https://your.instance/api/v1/statuses/$STATUS_ID" \
   -H "Authorization: Bearer $TOKEN"
 ```
 
@@ -198,7 +198,7 @@ To see replies to a post (its ancestors and descendants in the conversation
 thread), use the context endpoint:
 
 ```bash
-curl -sS "https://dmv.community/api/v1/statuses/$STATUS_ID/context" \
+curl -sS "https://your.instance/api/v1/statuses/$STATUS_ID/context" \
   -H "Authorization: Bearer $TOKEN"
 ```
 
@@ -214,11 +214,11 @@ may take time to federate.
 ### Get User's Own Recent Posts
 
 ```bash
-curl -sS "https://dmv.community/api/v1/accounts/verify_credentials" \
+curl -sS "https://your.instance/api/v1/accounts/verify_credentials" \
   -H "Authorization: Bearer $TOKEN" | python3 -c "import sys,json; print(json.load(sys.stdin)['id'])"
 
 # Then fetch statuses
-curl -sS "https://dmv.community/api/v1/accounts/$ACCOUNT_ID/statuses?limit=10" \
+curl -sS "https://your.instance/api/v1/accounts/$ACCOUNT_ID/statuses?limit=10" \
   -H "Authorization: Bearer $TOKEN"
 ```
 
@@ -260,11 +260,11 @@ For "research X and post about it on Mastodon" tasks (a recurring pattern):
 ## Formatting Rules (User Preferences)
 
 - **No emdash characters (—).** Use regular dashes (-), commas, colons, or parentheses instead. This is a hard rule for all Mastodon posts.
-- **No emdash characters (—).** Use regular dashes (-), commas, colons, or parentheses instead. This is a hard rule for all Mastodon posts.
 - **Capitalize the first letter of every sentence.** Even casual/voice-matched posts should have proper sentence capitalization. The user's casual tone doesn't mean lowercase.
 - **Write in the user's voice.** Casual, direct, no corporate speak. Match the register of the conversation without over-formalizing.
 - **Don't mention features the user won't use.** Before listing capabilities (Spotify Connect, AirPlay, etc.), confirm the user actually wants those. If they've stated preferences (e.g. Bluetooth/wired headphones only), omit irrelevant features from the post. Ask if unsure.
 - **No markdown formatting.** Mastodon doesn't render **bold** or *italic*. Use plain text only. Line breaks for readability.
+- **No "not X but Y" reversal phrasing.** Avoid AI-trope constructions like "That's not a prediction, it's data" or "It's not about X, it's about Y." State the fact plainly and let it stand.
 - **Informational explainer, NOT adversarial fact-check.** Do not frame posts around "what's misleading," "what people get wrong," or "viral claims." Do verification during research, but deliver as a clean informational post. State nuanced details as interesting facts in the normal flow, not as "misconceptions" to debunk.
 - Start with a relevant emoji
 - Write a punchy hook as the first line (no bold — just make the text itself compelling)
@@ -285,7 +285,7 @@ normalized = re.sub(r'https?://\S+', 'x' * 23, text)
 count = len(normalized)
 ```
 
-## Instance Rules (dmv.community)
+## Instance Rules (your.instance)
 
 Be aware of these when posting on behalf of the user:
 1. Sexually explicit or violent media must be marked sensitive
@@ -382,10 +382,11 @@ This replaces `~/.hermes/secrets/mastodon_token` with a token from the "Mastodon
 - **Rate limits.** The API allows 300 posts per 30 minutes. For bulk posting, space requests out.
 - **Visibility can't be changed after posting.** Choose the right visibility upfront.
 - **Instance rules prohibit AI music and selling AI art.** Don't post AI-generated music content.
-- **OAuth endpoints are at the root path.** `/oauth/authorize` and `/oauth/token` live at `https://dmv.community/oauth/…`, NOT under `/api/v1/`. The `/api/v1/` prefix is only for the REST API (statuses, media, accounts, etc.).
+- **OAuth endpoints are at the root path.** `/oauth/authorize` and `/oauth/token` live at `https://your.instance/oauth/…`, NOT under `/api/v1/`. The `/api/v1/` prefix is only for the REST API (statuses, media, accounts, etc.).
 - **Authorization codes are single-use.** If token exchange succeeds but verification fails, you cannot retry with the same code — you need a fresh authorization. Always save the token before verifying, or handle failures without losing it.
 - **"via" label is OAuth app name, not User-Agent.** Changing the User-Agent header does not affect what client Mastodon displays on posts. To change the label, re-register the OAuth app with the desired `client_name` and swap the token.
 - **Shell escaping kills multiline posts.** Raw `curl` in terminal breaks badly when the post contains multiline text, emoji, smart quotes, or special characters. `$()` command substitution, nested quotes, and newlines in `-F` arguments cause syntax errors. **For any post that isn't a simple single-line string, use the helper script** (`scripts/mastodon_post.py --status "..."`) or write a small Python script to `/tmp/mastodon_post.py` and run it. Never try to craft a complex multiline curl command inline — it will waste multiple turns on escaping failures.
+- **Dollar signs get eaten by bash even through the helper script.** `$3`, `$100M`, etc. inside double-quoted `--status "..."` are interpreted as bash positional parameters and stripped before Python sees them. Single quotes prevent this but break on apostrophes. **Safe path: use `execute_code` with `requests.put()` directly** — no shell interpolation, no escaping headaches. Applies to both new posts and edits.
 - **Editing posts uses PUT, not POST.** `PUT /api/v1/statuses/{id}` with a `status` field. Same shell-escaping caveats apply to edits as to new posts — use Python `requests.put()` for anything multiline.
 - **Fetching replies uses the context endpoint.** `GET /api/v1/statuses/{id}/context` returns `ancestors` and `descendants` arrays in one call. Don't try to scrape the HTML page or paginate notifications.
 - **CRITICAL: Re-authorizing for posting breaks admin scripts.** The `mastodon_post.py`, `mastodon-admin`, and all admin cron jobs (signup monitor, report monitor, welcome bot) share the same token file at `~/.hermes/secrets/mastodon_token`. If you re-authorize with only `read write follow push` scopes (as `mastodon_reauthorize.py` does by default), the admin cron jobs immediately fail with 403. The token MUST have all scopes: `read write admin:read admin:write admin:read:reports admin:write:reports admin:read:accounts admin:write:accounts`. When re-authorizing, always use the full scope set. See `references/unified-token-setup.md` for the manual procedure.

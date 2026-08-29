@@ -113,7 +113,7 @@ My background:
 
 ```markdown
 # JOHN DOE
-Email: john.doe@email.com | Phone: (555) 123-4567 | Location: City, State
+Email: john.doe@example.com | Phone: (555) 123-4567 | Location: City, State
 
 ## PROFESSIONAL SUMMARY
 Results-driven Data Analyst with 5+ years of experience leveraging SQL, Python, and advanced

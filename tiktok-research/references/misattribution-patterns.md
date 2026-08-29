@@ -187,12 +187,32 @@ Creators often default to "company" because it's the simplest word. But governme
 3. Check legislation — government agencies are typically established by acts of parliament/congress
 4. Look for the funding chain: who funds the project, who conducts the research, who reports to whom?
 
+## "Same thing happens" for CAIS and Swyer — clinical distinction conflation (July 2026)
+
+An **eleventh pattern**: a creator correctly describes two related medical conditions but then erroneously states they produce the same anatomical outcome, erasing the critical clinical distinction between them. The conditions share a chromosome pattern (46,XY) and a similar external phenotype, but have opposite internal anatomy because of one key mechanistic difference.
+
+- **What the video says:** Describes Swyer syndrome correctly (XY female with uterus, fallopian tubes, streak gonads). Then describes CAIS: "This is where stuff gets turned on, but the receptors are not properly put into place, so it can't read the plan. Same thing happens. None of the other genes get turned on in the male cascade, so the female ones get built. That's another XY female."
+- **What "same thing" implies:** Both Swyer AND CAIS result in uterus and fallopian tubes. This is wrong.
+- **The critical distinction:**
+  - **Swyer syndrome (46,XY complete gonadal dysgenesis):** No functional SRY → no testes develop → no AMH produced → Müllerian ducts PERSIST (uterus, fallopian tubes develop). High malignancy risk (~40%) in streak gonads. Incidence ~1:80,000.
+  - **CAIS (Complete Androgen Insensitivity Syndrome):** SRY works, testes DO develop and produce testosterone and AMH normally → AMH regresses Müllerian ducts → NO uterus, NO fallopian tubes. Testosterone can't be read by target tissues (androgen receptor mutation), so external genitalia develop female despite XY karyotype. Low malignancy risk (1-5%). Incidence ~2-5:100,000.
+- **How the conflation happens:** Both conditions produce XY individuals with female external genitalia who typically discover their condition at puberty (primary amenorrhea). The creator correctly describes each mechanism individually but then collapses the outcomes together. The phrase "same thing happens" is the error — the mechanisms are different and so are the internal anatomical outcomes.
+- **Why it matters:** Differential diagnosis between Swyer and CAIS determines cancer risk and gonadectomy timing. In Swyer, gonads should be removed immediately upon diagnosis because of high malignancy risk. In CAIS, gonadectomy can safely be deferred until adulthood (or sometimes declined). The presence or absence of a uterus is a key diagnostic clue.
+- **The correct response:** Note that the creator's individual descriptions of each condition are accurate, but the conflation of outcomes is wrong. Clarify that AMH still works in CAIS → no uterus, whereas no AMH in Swyer → uterus present. This is the single most important clinical distinction between the two.
+
+### Pattern to watch for
+When a creator describes multiple related medical/genetic conditions as examples:
+- **"Same thing happens" or "same result" claims after describing different mechanisms** — if the mechanisms differ, the outcomes often differ too. The creator is oversimplifying for narrative flow.
+- **Conditions that share a karyotype (46,XY) and external phenotype but differ internally** — Swyer vs CAIS, but also other DSDs. The internal anatomy reveals the mechanism.
+- **The creator substitutes a description of one condition's outcome for another's** — "they now have a uterus and fallopian tubes" was said about Swyer, then "same thing happens" applied it to CAIS. When an outcome is described once and then borrowed, verify it for each condition separately.
+
+### Detection method
+1. When a creator lists multiple conditions, fact-check each one independently — don't assume the outcome described for condition A applies to condition B
+2. Look for the specific phrase "same thing" or "same result" connecting distinct conditions — this is the highest-signal indicator of impending conflation
+3. Search for "[Condition A] vs [Condition B]" or "[Condition] + [key anatomical feature]" to find differential diagnosis references
+4. Use MedlinePlus, GeneReviews, or NCBI StatPearls as primary sources — they're authoritative and clearly distinguish between related conditions
+
 ## "Polar ice caps melting raises sea levels" — sea ice vs land ice conflation (July 2026)
-
-A **tenth pattern**: a climate claim conflates sea ice (floating in the ocean) with land ice (on Greenland, Antarctica, glaciers), attributing sea level rise to the wrong type of ice. This is one of the most common climate misconceptions in popular science content.
-
-- **What the video says:** "The polar ice caps are melting, and it's not only raising the sea levels around the world..."
-- **What actually happens:** Arctic sea ice is already floating in the ocean. By Archimedes' principle, it displaces its own weight in seawater. When it melts, the meltwater fills exactly the volume it was displacing, with only a ~2.6% additional volume from the density difference between fresh water and salt water (Noerdlinger and Brower, 2007). The NSIDC states: "Sea ice melt is not a significant contributor to sea level rise."
 - **The real drivers of sea level rise are:**
   1. **Thermal expansion** — warming ocean water expands, accounting for roughly one-third of observed sea level rise
   2. **Land ice melt** — the Greenland ice sheet, Antarctic ice sheet, and mountain glaciers flowing into the ocean. Greenland alone accounts for about 46% of Arctic land ice contribution to sea level rise

@@ -178,7 +178,7 @@ Run this check on the skill before touching it:
 
 ### Generalization Checklist
 
-1. **Remove personal paths.** Replace hardcoded paths like `~/Documents/Obsidian Vault` or `jcrabapple@fastmail.us` with configurable values.
+1. **Remove personal paths.** Replace hardcoded paths like `~/Documents/Obsidian Vault` or `you@your-domain.com` with configurable values.
 2. **Add `config.example.yaml`.** A template with annotated comments showing every configurable value. Users copy to `config.yaml` and customize.
 3. **Write a standalone README.md.** The SKILL.md is for the agent; the README is for humans browsing GitHub. Include: what it does, prerequisites, quick start, configuration, how it works, pitfalls, and a "Using with Hermes Agent" install section.
 4. **Remove session-specific state.** Don't include `recent_topics.txt`, `last_run.log`, or other runtime files. The skill directory should be clean templates and code.
@@ -213,7 +213,7 @@ rm -rf /tmp/REPO
 
 - **The SKILL.md double-leak.** SKILL.md is loaded by the LLM as context every time the skill fires. A hardcoded API key in an illustrative code block gets read into the model's context (one leak) and then runs in the agent's environment (second leak). A real-world example: a `new-music-digest` SKILL.md had `LASTFM_KEY = "85109521..."` in Step 1 of a workflow block. Anyone running the skill in a fresh session would have the key sitting in their LLM context. Always extract credentials to `os.environ["..."]` and document the required env vars in the README.
 
-- **Don't publish personal credentials or email addresses.** The config template should use placeholders like `your-email@example.com`. This is the most common leak in personal skills. Same goes for: AgentMail inbox IDs (e.g. `herman-the-hermes-agent@agentmail.to`), service-specific instance URLs (e.g. `annoying-petrel.pikapod.net`), User-Agent strings that include a real email, and the user's account username in service APIs.
+- **Don't publish personal credentials or email addresses.** The config template should use placeholders like `your-email@example.com`. This is the most common leak in personal skills. Same goes for: AgentMail inbox IDs (e.g. `your-agent-name@agentmail.to`), service-specific instance URLs (e.g. `annoying-petrel.pikapod.net`), User-Agent strings that include a real email, and the user's account username in service APIs.
 
 - **Don't publish real names of family members or friends in worked examples.** Worked examples in SKILL.md and README.md are templates for downstream users — when the author uses the real names of people they know, those names get baked into the published skill. Audit *all* example text, not just code: trip-recap templates, "Places Visited" sections, default user-message examples, sample data tables. Replace with first-name-only placeholders or generic wording ("Travelers: TBD", "user@example.com").
 
@@ -231,7 +231,7 @@ rm -rf /tmp/REPO
 
 - **Keep the local skill and shared skill in sync.** After pushing, update your local copy with the generalized version so your own setup uses the same config pattern.
 
-- **The \"example that isn't\" is the most common leak.** When skill authors paste their own working config, command output, or API responses as \"example data,\" they leak real values. This class accounted for all three leaks in the 2026-08-10 security sweep: real flight data (UA1749 SFO→OGG with dates/gates) used as README examples, a real AgentMail inbox in code blocks, and a personal SearXNG instance URL. The audit script catches all of these — the failure mode was that it wasn't run before commit. **Install the pre-commit hook.** Copy `scripts/pre-commit` to `.git/hooks/pre-commit` in every shared skills repo. A one-time setup that prevents a permanent leak.
+- **The \"example that isn't\" is the most common leak.** When skill authors paste their own working config, command output, or API responses as \"example data,\" they leak real values. This class accounted for all three leaks in the 2026-08-10 security sweep: real flight data (a real UA flight with dates/gates) used as README examples, a real AgentMail inbox in code blocks, and a personal SearXNG instance URL. The audit script catches all of these — the failure mode was that it wasn't run before commit. **Install the pre-commit hook.** Copy `scripts/pre-commit` to `.git/hooks/pre-commit` in every shared skills repo. A one-time setup that prevents a permanent leak.
 
 - **Git push may hang on HTTPS.** If the credential helper (e.g., `gh auth git-credential`) is unavailable, switch the remote to SSH: `git remote set-url origin git@github.com:OWNER/REPO.git`.
 

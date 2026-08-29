@@ -3,7 +3,7 @@
 ## Token Configuration
 
 The token at `~/.hermes/secrets/mastodon_token` was created via a Mastodon
-OAuth application on dmv.community.
+OAuth application on your.instance.
 
 **IMPORTANT:** The token's OAuth scopes are set at creation time and cannot be
 upgraded. If admin endpoints return 403 with "outside the authorized scopes"
@@ -51,12 +51,12 @@ scopes — Mastodon OAuth tokens have their own scope set at creation time.
 **Diagnosis command:**
 ```bash
 # This works — token is valid and authenticates as the Owner
-curl -sS "https://dmv.community/api/v1/accounts/verify_credentials" \
+curl -sS "https://your.instance/api/v1/accounts/verify_credentials" \
   -H "Authorization: Bearer $(cat ~/.hermes/secrets/mastodon_token)" | jq '.role.name'
 # → "Owner"
 
 # This fails — token lacks admin scopes
-curl -sS "https://dmv.community/api/v1/admin/reports?limit=1" \
+curl -sS "https://your.instance/api/v1/admin/reports?limit=1" \
   -H "Authorization: Bearer $(cat ~/.hermes/secrets/mastodon_token)"
 # → {"error":"This action is outside the authorized scopes"}
 ```
@@ -107,11 +107,11 @@ the window, where it is never reviewed.
 
 ```bash
 # v1 — legacy boolean; maps to status=pending -> User.pending -> approved=false
-curl -sS "https://dmv.community/api/v1/admin/accounts?pending=true&limit=100" \
+curl -sS "https://your.instance/api/v1/admin/accounts?pending=true&limit=100" \
   -H "Authorization: Bearer $TOK"
 
 # v2 — supports status= directly (and validates it: unknown values 400)
-curl -sS "https://dmv.community/api/v2/admin/accounts?status=pending&limit=100" \
+curl -sS "https://your.instance/api/v2/admin/accounts?status=pending&limit=100" \
   -H "Authorization: Bearer $TOK"
 ```
 
@@ -153,7 +153,7 @@ solutions:
 
 1. **Pipe to temp file** (works for one-off curl commands):
    ```bash
-   curl -sS "https://dmv.community/api/v1/admin/reports" \
+   curl -sS "https://your.instance/api/v1/admin/reports" \
      -H "Authorization: Bearer $(cat ~/.hermes/secrets/mastodon_token)" > /tmp/reports.json
    python3 -c "import json; data=json.load(open('/tmp/reports.json')); ..."
    ```
@@ -174,7 +174,7 @@ python3 -c "import ast; ast.parse(open('script.py').read()); print('OK')"
 ```
 Fix any mangled lines with `patch` before relying on the script.
 
-## Instance Details (dmv.community)
+## Instance Details (your.instance)
 
 - **Mastodon version**: 4.6.0
 - **Max characters**: 1989
@@ -182,6 +182,6 @@ Fix any mangled lines with `patch` before relying on the script.
 - **Image size limit**: 16 MB
 - **Video size limit**: ~99 MB
 - **Polls**: max 4 options, 50 chars each, 5min–30day expiry
-- **Admin account ID**: Set via `MASTODON_ADMIN_ID` environment variable (your own account ID)
+- **Admin account ID**: `your-account-id` (@jcrabapple)
 - **Approval required**: Yes
 - **Registrations**: Open (with approval)

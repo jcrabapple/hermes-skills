@@ -1,0 +1,147 @@
+{
+  "_comment": "Pricing overrides for models where the built-in pricing engine returns bad data. Format: model_name (EXACT match) -> { input: $/M, output: $/M }. Override is applied to sessions where the stored cost is null/zero OR the model matches an entry in 'known_bad_models'.",
+  "_comment2": "All rates verified via OpenRouter (openrouter.ai) and pricepertoken.com as of June 2026. Adjust to match your actual route — NanoGPT, Crof.ai, and direct providers may have different rates.",
+  "_comment3": "Matching is EXACT. Substring matching was tried but it broke xiaomi/mimo-v2.5-pro (the workhorse, correctly priced) by accidentally matching the bare 'mimo-v2.5-pro' override. List every model variant explicitly.",
+  "_comment4": "known_bad_models: list of models where the stored cost from the pricing engine is unreliable and should be FORCE-recomputed using the override rate, even when stored cost > 0. Catches bad pricing bursts (April 17 alibaba, May 24-25 mimo, etc.).",
+  "_comment5": "Cost formula: (input + cache_read) * input_rate + cache_write * (input_rate * 1.25) + output * output_rate. cache_read is charged at full input rate (worst case but most common on NanoGPT/OpenRouter).",
+  "overrides": {
+    "alibaba/qwen3.6-35b-a3b": {
+      "_note": "Pricing engine returns $320/M (garbage from April 17 cache). Real rate per OpenRouter is ~$0.20/M in / $0.60/M out.",
+      "input": 0.20,
+      "output": 0.60
+    },
+    "alibaba/qwen3.6-35b-a3b:thinking": {
+      "_note": "Thinking variant — same as the base. Adjust if you use a different rate.",
+      "input": 0.20,
+      "output": 0.60
+    },
+    "mimo-v2.5-pro-precision": {
+      "_note": "Precision variant cost is broken in pricing engine. Same rate as mimo-v2.5-pro.",
+      "input": 0.10,
+      "output": 0.30
+    },
+    "mimo-v2.5-pro": {
+      "_note": "Non-prefixed mimo rate is broken — May 24-25 had $79K from 3 sessions. Override to NanoGPT MiMo rate. EXACT key — do NOT switch to substring matching or it will overwrite xiaomi/mimo-v2.5-pro.",
+      "input": 0.10,
+      "output": 0.30
+    },
+    "xiaomi/mimo-v2.5-pro": {
+      "_note": "Workhorse model. Stored cost is usually correct (~$0.48/M). Override here is for sessions where stored cost is 0 — gives unpriced sessions a reasonable estimate. Does NOT trigger for sessions with stored cost > 0.",
+      "input": 0.10,
+      "output": 0.30
+    },
+    "xiaomi/mimo-v2.5": {
+      "_note": "Older mimo variant. Same rate as v2.5-pro.",
+      "input": 0.10,
+      "output": 0.30
+    },
+    "deepseek-v4-flash": {
+      "_note": "Pricing engine returns None. DeepSeek's actual rate is ~$0.14/M in / $0.28/M out per OpenRouter.",
+      "input": 0.14,
+      "output": 0.28
+    },
+    "hermes-medium": {
+      "_note": "Nous Research hermes-medium — May 23 had $20K from 355 sessions (~$57/sess burst). Actual Nous pricing is ~$0.20/M in / $0.60/M out on portal, but NanoGPT may differ. Adjust to match your actual route.",
+      "input": 0.20,
+      "output": 0.60
+    },
+    "qwen/qwen3.5-397b-a17b-thinking": {
+      "_note": "90d bad data — stored $22K for 2,700 sessions at $134/M. Real rate per OpenRouter is $0.39/M in / $2.34/M out. (April 2026 release, 397B MoE flagship.)",
+      "input": 0.39,
+      "output": 2.34
+    },
+    "qwen/qwen3.5-397b-a17b": {
+      "_note": "Non-thinking variant of the 397B MoE. Same rate as thinking variant (the cost is the same, just whether thinking tokens are emitted).",
+      "input": 0.39,
+      "output": 2.34
+    },
+    "google/gemini-3-flash-preview-thinking": {
+      "_note": "90d bad data — 4 sessions for 12,682 tok = $522/M stored. Real rate is $0.50/M in / $3.00/M out per OpenRouter (Dec 2025 release).",
+      "input": 0.50,
+      "output": 3.00
+    },
+    "kimi-k2.6-precision": {
+      "_note": "90d bad data — 312 sessions = $108/M stored. Real rate per OpenRouter is $0.68/M in / $3.41/M out (April 2026 release). Same as kimi-k2.6.",
+      "input": 0.68,
+      "output": 3.41
+    },
+    "z-ai/glm-5.1": {
+      "_note": "90d — 33M tok stored at $0.59/M is too low. Real rate per OpenRouter is $0.98/M in / $3.08/M out (April 2026 release). Z.AI direct is $1.40/$4.40 — use whichever route you actually use.",
+      "input": 0.98,
+      "output": 3.08
+    },
+    "GLM-5.2": {
+      "_note": "Bare-name variant (no provider prefix). Z.AI direct rate: $1.40/M in, $4.40/M out, $0.26/M cache_read. Stored cost from engine is too low ($0.75 for 64M tokens = $0.012/M — off by ~100x). NanoGPT passes through at list price.",
+      "input": 1.40,
+      "output": 4.40,
+      "cache_read": 0.26
+    },
+    "glm-5.2": {
+      "_note": "Lowercase variant seen in session data. Same rate as GLM-5.2.",
+      "input": 1.40,
+      "output": 4.40,
+      "cache_read": 0.26
+    },
+    "zai-org/GLM-5.2-FP8": {
+      "_note": "FP8 quantized variant on NanoGPT/NeuralWatt. Same Z.AI rate: $1.40/M in, $4.40/M out, $0.26/M cache_read.",
+      "input": 1.40,
+      "output": 4.40,
+      "cache_read": 0.26
+    },
+    "openai/gpt-5.6-sol": {
+      "_note": "GPT-5.6 Sol via NanoGPT (no markup). $5.00/M in, $30.00/M out, $0.50/M cache_read (90% cache discount). List price per OpenAI/NanoGPT, verified Jul 2026.",
+      "input": 5.00,
+      "output": 30.00,
+      "cache_read": 0.50
+    },
+    "MiniMax-M3": {
+      "_note": "MiniMax M3 via NanoGPT. $0.30/M in, $1.20/M out, $0.06/M cache_read (80% cache discount). Open-weight model, verified Jul 2026.",
+      "input": 0.30,
+      "output": 1.20,
+      "cache_read": 0.06
+    },
+    "deepseek/deepseek-v4-pro": {
+      "_note": "DeepSeek V4 Pro via NanoGPT. $0.435/M in, $0.87/M out, $0.003625/M cache_read (99% cache discount). 75% launch discount made permanent May 2026.",
+      "input": 0.435,
+      "output": 0.87,
+      "cache_read": 0.003625
+    }
+  },
+  "subscription_models": {
+    "_comment": "Models covered by a flat-fee subscription (no marginal per-token cost). Sessions matching BOTH the exact model name AND one of the provider substrings (matched against billing_provider + billing_base_url, case-insensitive) get cost forced to $0 with cost_source='subscription'. Tokens still count as usage. The avoided $ (what the rate tables would have charged) is tracked in summary.subscription_avoided_cost_usd.",
+    "xiaomi/mimo-v2.5-pro": {
+      "plan": "NanoGPT $12/mo subscription",
+      "providers": ["nano-gpt.com", "nanogpt"]
+    },
+    "mimo-v2.5-pro": {
+      "plan": "NanoGPT $12/mo subscription",
+      "providers": ["nano-gpt.com", "nanogpt"]
+    },
+    "mimo-v2.5-pro-precision": {
+      "plan": "NanoGPT $12/mo subscription",
+      "providers": ["nano-gpt.com", "nanogpt"]
+    },
+    "xiaomi/mimo-v2.5": {
+      "plan": "NanoGPT $12/mo subscription",
+      "providers": ["nano-gpt.com", "nanogpt"]
+    }
+  },
+  "known_bad_models": [
+    "alibaba/qwen3.6-35b-a3b",
+    "mimo-v2.5-pro-precision",
+    "mimo-v2.5-pro",
+    "hermes-medium",
+    "qwen/qwen3.5-397b-a17b-thinking",
+    "google/gemini-3-flash-preview-thinking",
+    "kimi-k2.6-precision",
+    "z-ai/glm-5.1",
+    "GLM-5.2",
+    "glm-5.2"
+  ],
+  "_budget_thresholds_usd": {
+    "daily_warn": 5.0,
+    "daily_critical": 20.0,
+    "monthly_warn": 100.0,
+    "monthly_critical": 300.0
+  }
+}

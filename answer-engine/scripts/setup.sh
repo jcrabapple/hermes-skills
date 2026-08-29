@@ -51,11 +51,11 @@ echo
 
 # Check Obsidian Research folder
 echo "Checking Obsidian Research folder..."
-if [ -d "$HOME/Documents/Obsidian Vault/Research" ]; then
+if [ -d "$HOME/Documents/Research" ]; then
     echo "✓ Research folder exists"
 else
     echo "Creating Research folder..."
-    mkdir -p "$HOME/Documents/Obsidian Vault/Research"
+    mkdir -p "$HOME/Documents/Research"
     echo "✓ Research folder created"
 fi
 echo

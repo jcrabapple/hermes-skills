@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Mastodon posting helper for dmv.community.
+"""Mastodon posting helper for your.instance.
 
 Posts statuses, threads, media, and polls via the Mastodon API.
 Token is read from ~/.hermes/secrets/mastodon_token.
@@ -25,7 +25,7 @@ import urllib.error
 from pathlib import Path
 from datetime import datetime, timezone
 
-INSTANCE = "dmv.community"
+INSTANCE = "your.instance"
 API_BASE = f"https://{INSTANCE}/api/v1"
 TOKEN_FILE = os.path.expanduser("~/.hermes/secrets/mastodon_token")
 MAX_CHARS = 1989
@@ -208,7 +208,7 @@ def delete_status(status_id):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Post to Mastodon (dmv.community)")
+    parser = argparse.ArgumentParser(description="Post to Mastodon (your.instance)")
     parser.add_argument("--status", action="append", dest="statuses",
                         help="Status text (can be repeated for threads)")
     parser.add_argument("--status-file", action="append", dest="status_files",

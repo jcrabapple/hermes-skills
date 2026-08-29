@@ -1,51 +1,53 @@
 ---
 name: tech-news-digest
-description: Generate a twice-weekly tech news digest covering the last 48-72 hours across five categories, then email it via AgentMail. Uses multi-round web_search strategy and formatted HTML/text email output.
+description: Generate a twice-weekly tech news digest covering the last 48-72 hours across five categories. Uses OpenRouter Fusion API for multi-model research (preferred) or web_search multi-round strategy. Delivered via Telegram (or configured cron delivery target).
 trigger: User asks for a tech news digest, newsletter, or briefing covering recent stories.
 ---
 
 # Tech News Digest Skill
 
-Generate and deliver a curated tech news digest via email.
+Generate and deliver a curated tech news digest. When used as a cron job, the system handles delivery via the configured target (Telegram recommended). When used interactively, deliver via AgentMail.
 
-## Constraints
-- **Use `web_search` ONLY.** Do NOT use `browser_navigate` or browser tools.
-- Send exactly ONE email via AgentMail. No test/verification emails.
+## Cron Job Setup
+
+The canonical cron configuration uses OpenRouter Fusion and Telegram delivery:
+
+```yaml
+schedule: "0 19 * * 1,5"   # Mon/Fri 7pm ET
+deliver: telegram
+enabled_toolsets: [web, terminal]
+```
+
+The cron prompt MUST include `{run_date}` for date anchoring (see Pitfalls).
+
+## Constraints (from user preference)
+- **Prefer OpenRouter Fusion** (`fusion_query.py`) for multi-model research in cron jobs. Fall back to `web_search` multi-round if Fusion fails.
 - Target stories from the **last 48-72 hours**.
-- Load the `agentmail` skill for AgentMail sending patterns and API setup.
+- Include explicit year filters in search queries (e.g., "July 2026") to prevent stale results.
 
 ## Categories to Cover
-1. General Tech (product launches, major updates, industry moves)
-2. AI / LLM / ML (model releases, research, OpenAI, Anthropic, Google DeepMind, open-source)
-3. Developer Tools & Platforms (GitHub, cloud providers, frameworks)
-4. Cybersecurity (breaches, vulnerabilities, patches)
-5. Hardware (chips, GPUs, consumer electronics)
+1. AI / ML / LLM (model releases, research, OpenAI, Anthropic, Google DeepMind, open-source)
+2. Hardware & Chips (GPUs, consumer electronics, chip manufacturing)
+3. Security (breaches, vulnerabilities, patches)
+4. Space & Science
+5. Software & Open Source
 
-## Search Strategy (Multi-Round)
+## Research Method: OpenRouter Fusion (preferred for cron)
+
+```bash
+python3 ~/.hermes/scripts/fusion_query.py "Research the most important technology news stories from the last 72 hours. Today is {run_date}. The year is 2026. Cover: AI/ML developments, hardware and chips, software and open source, cybersecurity, space tech, and any major industry moves. For each story, provide: what happened, who is involved, why it matters, and the source. Focus on stories that are genuinely NEW — from 2026, not from earlier years. If search results return stories from the wrong year, discard them and search again with explicit year filters. Aim for 5-8 stories."
+```
+
+## Fallback: Multi-Round web_search
 
 ### Round 1 — Broad Category Sweeps
-Run 5 broad searches, one per category, using current month/year and general keywords:
-- `tech news product launches major updates industry moves <Month> <Year>`
-- `AI LLM ML model releases research breakthroughs OpenAI Anthropic Google DeepMind <Month> <Year>`
-- `developer tools GitHub cloud providers frameworks updates <Month> <Year>`
-- `cybersecurity breaches vulnerabilities patches <Month> <Year>`
-- `hardware chips GPUs consumer electronics news <Month> <Year>`
+Run 5 broad searches using current month/year and general keywords.
 
 ### Round 2 — Targeted Recent Stories
-Pick 2-3 promising threads per category from Round 1. Run focused searches with specific names, dates, and outlets. Also search exact dates (`<Month> <Day> <Year>`) to catch weekend/holiday stories.
+Pick 2-3 promising threads per category. Search exact dates.
 
 ### Round 3 — Gap Fill
-Identify which categories are thin. Run additional searches to reach 3-4 solid stories per category. Good gap-fill queries:
-- `<Company> <product> <Month> <Year>`
-- `Patch Tuesday <Month> <Year>`
-- `<Company> breach hack <recent date>`
-- `MWC CES <Year> announcements`
-
-### Search Tips
-- **Date-bounded queries work best** for 48-72h windows: `<topic> April 19 2026`.
-- Social media sources (Instagram, Reddit) sometimes break stories before traditional outlets.
-- Search specific CVE IDs once a vulnerability thread is identified.
-- If a major event is upcoming (e.g., Google I/O, NVIDIA GTC), search for teasers/pre-announcements.
+Fill thin categories with targeted queries.
 
 ## Story Selection Criteria
 Pick the top 3-4 most significant stories per category based on:
@@ -60,27 +62,30 @@ Pick the top 3-4 most significant stories per category based on:
 - Include a source link.
 - Bold key product names / numbers for scannability.
 
-## Email Format
+## Output Format
 
-### Subject
-`Tech News Digest — <Month> <Day>, <Year>`
+```
+# Tech News Digest — [Month Day-Day, 2026]
 
-### Body Structure
-1. **Top 3 This Week** — Biggest stories overall (cross-category). Write 2-3 sentences each with source.
-2. **General Tech** — 3-4 stories
-3. **AI / LLM / ML** — 3-4 stories
-4. **Developer Tools & Platforms** — 3 stories
-5. **Cybersecurity** — 3 stories
-6. **Hardware** — 3 stories
-7. **Footer** — "Compiled by Hermes Agent · <agentmail-address>"
+## 🤖 AI & Machine Learning
+[story summaries]
 
-Provide both `text` and `html` versions to AgentMail `messages.send()` for best deliverability.
+## 💻 Hardware & Chips
+[story summaries]
 
-## Sending the Digest
-Use the `agentmail` skill for the full AgentMail SDK reference, API key loading, and sending examples. The digest should be sent exactly once with `labels=["digest", "newsletter"]`.
+## 🔒 Security
+[story summaries]
+
+## 🚀 Space & Science
+[story summaries]
+
+## 📦 Software & Open Source
+[story summaries]
+```
 
 ## Pitfalls
+- **CRITICAL: Date anchoring.** The LLM WILL hallucinate the year if the prompt only says "last 48-72 hours" without an explicit anchor. The cron prompt MUST include `{run_date}` (the cron runner expands it to the actual date). Add explicit reminders: "The year is 2026. Do NOT write 2025." The Fusion search query must also reference `{run_date}` and the current year. Without this, you get subjects like "July 9-11, 2025" a year later.
+- **Let the system handle delivery.** In cron jobs, instruct the LLM: "Your final response will be automatically delivered — do NOT try to deliver the output yourself." Having the LLM call AgentMail while the system also archives output locally creates duplicate delivery paths and bypasses the configured delivery target.
 - Do NOT rely on a single round of searches. The first round rarely yields enough recent, specific stories.
-- Do NOT send multiple emails. Compose everything, then send once.
 - Do NOT skip categories if they seem slow—run targeted gap-fill searches instead.
 - Weekend/holiday news often drops on Friday or Monday; search exact dates to catch it.

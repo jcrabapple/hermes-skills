@@ -56,7 +56,23 @@ Blog posts and social media posts should be **informational explainers**, not ad
 - If a detail is more nuanced than common understanding (e.g., "it stores heat, not electricity"), state it as an interesting fact in the normal flow of explaining what the thing does — not as a "misconception" or "myth" to debunk.
 - If a term is technically broader than it seems (e.g., sand is a grain size classification, not a mineral identity), get the classification right. Don't say "it's not X, it's Y" when X is the broader category that includes Y. Instead: "it's X made specifically from Y, chosen for [reason]."
 
-## Banned Patterns
+## Humanizer Pass (Required After Drafting)
+
+After writing and before delivering, load the `humanizer` skill and run its 31-pattern anti-AI checklist on the draft. The humanizer skill covers everything in the Banned Patterns section below plus deeper patterns: copula avoidance, significance inflation, superficial -ing endings, negative parallelisms, rule-of-three overuse, elegant variation, false ranges, persuasive authority tropes, didactic disclaimers, unnatural definitions, and more.
+
+Focus especially on:
+- Remove AI vocabulary (crucial, delve, pivotal, tapestry, vibrant, landscape, etc.)
+- Remove copula avoidance — use "is/are/has" instead of "serves as/stands as/boasts"
+- Remove significance inflation ("testament", "pivotal moment", "evolving landscape")
+- Remove superficial -ing endings ("highlighting", "underscoring", "showcasing")
+- Remove negative parallelisms ("not only...but", "it's not just..., it's...")
+- Remove rule-of-three patterns and synonym cycling
+- Remove em dash overuse — replace with commas, periods, or parentheses
+- Remove generic positive conclusions
+- Remove signposting ("let's dive in", "here's what you need to know")
+- Add personality: have opinions, vary rhythm, acknowledge complexity, use first person when it fits
+
+After the humanizer pass, prompt yourself: "What makes the below so obviously AI generated?" Fix any remaining tells, then deliver.
 
 Delete and rewrite any of these:
 

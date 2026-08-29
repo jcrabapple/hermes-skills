@@ -51,7 +51,7 @@ Use this skill when the user:
 ```
 John Developer
 San Francisco, CA
-john@email.com | (555) 123-4567
+john@example.com | (555) 123-4567
 LinkedIn: linkedin.com/in/johndev
 GitHub: github.com/johndev
 Portfolio: johndev.io

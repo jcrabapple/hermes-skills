@@ -1,12 +1,11 @@
 ---
 name: valyu
 description: >
-  Search web + 36+ proprietary data sources (arXiv, PubMed, SEC filings,
-  clinical trials, patents, financial data, news) via Valyu API. Also
-  provides URL content extraction, AI-synthesized answers with citations,
-  and deep research reports. Use instead of web_search/web_extract when
-  you need academic papers, financial filings, medical data, or higher-
-  quality search results.
+  Query proprietary or specialist datasets through Valyu: arXiv, PubMed,
+  SEC filings, clinical trials, patents, financial data, and premium news.
+  Use when those datasets are specifically needed or ordinary web search is
+  insufficient. Not the default for general research; use answer-engine or
+  deep-research unless source coverage requires Valyu.
 triggers:
   - "search for papers"
   - "academic search"
@@ -15,8 +14,7 @@ triggers:
   - "SEC filings"
   - "financial data"
   - "clinical trials"
-  - "deep research on"
-  - "research report on"
+
   - "valyu search"
   - "patent search"
   - "search proprietary sources"
@@ -28,39 +26,29 @@ Direct integration with [Valyu API](https://docs.valyu.ai/) — unified
 access to web search plus 36+ proprietary data sources through a single
 REST API.
 
-## Setup
-
-1. Get an API key from [platform.valyu.ai](https://platform.valyu.ai/) ($10 free credits)
-2. Add to your environment: `export VALYU_API_KEY="your-key-here"`
-3. Or add to `~/.hermes/.env`: `VALYU_API_KEY=your-key-here`
-
-The helper script reads the key from the environment or `~/.hermes/.env` automatically.
-
 ## Quick Reference
 
-Use the helper script at `scripts/valyu.py` (relative to this skill's directory):
+Use the helper script at `~/.hermes/skills/research/valyu/scripts/valyu.py`:
 
 ```bash
-SCRIPT="scripts/valyu.py"  # adjust to your install path
-
 # Web search
-python3 $SCRIPT search "query here"
+python3 ~/.hermes/skills/research/valyu/scripts/valyu.py search "query here"
 
 # Proprietary sources only (arXiv, PubMed, SEC, etc.)
-python3 $SCRIPT search "query" --type proprietary
+python3 ~/.hermes/skills/research/valyu/scripts/valyu.py search "query" --type proprietary
 
 # Search specific sources
-python3 $SCRIPT search "CRISPR trials" --sources "medical"
-python3 $SCRIPT search "NVDA earnings" --sources "finance"
+python3 ~/.hermes/skills/research/valyu/scripts/valyu.py search "CRISPR trials" --sources "medical"
+python3 ~/.hermes/skills/research/valyu/scripts/valyu.py search "NVDA earnings" --sources "finance"
 
 # Extract content from URLs (up to 50)
-python3 $SCRIPT extract "https://example.com" "https://example2.com"
+python3 ~/.hermes/skills/research/valyu/scripts/valyu.py extract "https://example.com" "https://example2.com"
 
 # AI-synthesized answer with citations
-python3 $SCRIPT answer "What are the latest CRISPR advances?"
+python3 ~/.hermes/skills/research/valyu/scripts/valyu.py answer "What are the latest CRISPR advances?"
 
 # Deep research report (async, may take a few minutes)
-python3 $SCRIPT research "Comprehensive analysis of quantum computing in 2026"
+python3 ~/.hermes/skills/research/valyu/scripts/valyu.py research "Comprehensive analysis of quantum computing in 2026"
 ```
 
 ## API Endpoints
@@ -112,9 +100,9 @@ Each search result contains:
 
 ## Pitfalls
 
-- **API key**: set `VALYU_API_KEY` in your environment or `~/.hermes/.env`.
-  The helper script loads it automatically. If running from cron, ensure
-  the env var is available.
+- **API key**: stored in `~/.hermes/.env` as `VALYU_API_KEY`. The helper
+  script loads it automatically. If running from cron, ensure `.env` is
+  sourced.
 - **Rate limits**: no documented rate limits, but be mindful of cost.
   Use `--max-results` to cap results on exploratory queries.
 - **DeepResearch is async**: returns a task ID, not immediate results.
@@ -137,8 +125,7 @@ Each search result contains:
 | High-quality research | `valyu answer` or `valyu research` |
 | JS-heavy page extraction | `valyu extract` with effort=high |
 
-## Helper Script
+## Helper Script Source
 
-Full script at `scripts/valyu.py`. Pure Python 3, no external dependencies.
-Reads `VALYU_API_KEY` from environment or `~/.hermes/.env`. Outputs JSON
-to stdout for easy piping.
+Full script at `scripts/valyu.py`. Reads `VALYU_API_KEY` from
+`~/.hermes/.env` automatically. Outputs JSON to stdout for easy piping.

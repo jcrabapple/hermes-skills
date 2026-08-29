@@ -80,12 +80,14 @@ Search each venue from your config individually:
 ## Delivery
 
 Supports multiple delivery methods:
-- **Email**: via AgentMail or any SMTP
+- **Email**: via AgentMail
 - **Telegram**: via Hermes send_message
 - **Discord**: via Hermes send_message
 - **Local file**: save to disk
 
 Configure in `config.yaml`.
+
+IMPORTANT: When delivering via email through AgentMail, send the email exactly ONCE. Do not call the send method multiple times — the agent should compose the full digest, send a single email, then report back.
 
 ## Pitfalls
 
@@ -97,6 +99,19 @@ Configure in `config.yaml`.
 - **Keep it scannable.** The whole point is to quickly see what's coming up.
 - **Some venues don't list on major platforms.** Check venue websites directly for smaller clubs.
 - **Timezone awareness.** Show times are local to the venue — note the timezone if delivering to a different one.
+- **AgentMail SDK sending pattern:** When sending via AgentMail in cron sessions, use `client.inboxes.messages.send()` — NOT `client.inboxes.messages(inbox_id)` which raises `TypeError: 'MessagesClient' object is not callable`. The correct pattern:
+  ```python
+  from agentmail import AgentMail
+  client = AgentMail()
+  result = client.inboxes.messages.send(
+      inbox_id="your-agent@agentmail.to",
+      to="recipient@example.com",
+      subject="🎵 Concert Monitor — DATE",
+      html=html_body,
+      text=text_body,
+  )
+  ```
+  See the `agentmail` skill for full SDK reference and pitfalls.
 
 ## Cron Setup
 

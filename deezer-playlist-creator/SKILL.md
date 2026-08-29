@@ -8,18 +8,10 @@ description: >-
   subjective curation. Uses ARL cookie auth — no OAuth app required.
 related_skills:
   - deezer
+  - lastfm
   - infisical-secrets
   - soundiiz
   - new-music-digest
-  - build playlist on deezer
-  - generate deezer playlist
-  - artists similar to
-  - playlist of artists like
-  - top tracks by
-related_skills:
-  - deezer
-  - infisical-secrets
-  - soundiiz
 metadata:
   hermes:
     tags: [deezer, playlist, music, creation, curation]
@@ -78,7 +70,7 @@ Every step uses the public REST API for discovery. The GQL API only enters at th
 
 Supplementary source for artist similarity and scrobble-ranked tracks. Last.fm's data is crowd-sourced from real listening behavior across millions of users — often better quality than algorithmic recommendations.
 
-Load the `new-music-digest` skill for the full Last.fm endpoint reference and API key.
+**Load the `lastfm` skill** for the full Last.fm endpoint reference, API key, and helper functions. The API key and username are in Infisical (project af3b8a09, env dev): `LASTFM_API_KEY`, `LASTFM_USERNAME`.
 
 | Query type | API call | Returns | Why use over Deezer |
 |---|---|---|---|
@@ -139,15 +131,29 @@ The final step in every pipeline. Takes a JSON tracklist, searches Deezer for ea
 
 ### Usage
 
+**⚠️ Infisical auth precondition:** Before using `infisical run --`, you must have an active Infisical session. In headless/cron contexts, `infisical run --` triggers an interactive setup TUI instead of running the command. Always authenticate first:
+
 ```bash
-# With Infisical injection (preferred)
-echo '{"title":"Name","description":"","tracks":[...]}' | \
-  infisical run --projectId af3b8a09-35ab-4acc-b0ea-c4ef2201eb29 --env dev -- \
+# Authenticate first (required in headless/cron/terminal contexts)
+eval "$(infisical-login)"
+```
+
+Then choose your injection method:
+
+```bash
+# Option A: With Infisical injection (preferred for cron/scripts)
+eval "$(infisical-env)" && \
+  python3.14 scripts/deezer_create_playlist.py --input /tmp/playlist.json
+
+# Option B: infisical run wrapper (also requires prior auth via infisical-login)
+infisical run --projectId af3b8a09-35ab-4acc-b0ea-c4ef2201eb29 --env dev -- \
   python3.14 scripts/deezer_create_playlist.py
 
-# From a file
+# Option C: Direct (for testing, with ARL already exported)
 python3.14 scripts/deezer_create_playlist.py --input /tmp/playlist.json
 ```
+
+See `infisical-secrets` skill for the full auth helpers reference.
 
 ### Input format
 
@@ -230,7 +236,7 @@ python3.14 scripts/deezer_create_playlist.py --input /tmp/playlist.json
 ### "Make me a playlist from my Last.fm library"
 
 ```
-1. Load new-music-digest skill (for Last.fm key and endpoint reference)
+1. Load lastfm skill (for Last.fm key, endpoint reference, and helper functions)
 2. GET Last.fm: user.gettopartists&user=USERNAME&period=3month&limit=20
 3. For each artist: Deezer GET /search/artist?q=NAME → artist ID → GET /artist/{id}/top?limit=3
 4. (Optional) GET Last.fm: artist.gettoptracks for scrobble-ranked picks instead
@@ -254,6 +260,7 @@ Never use web search when the public API has a direct endpoint for the query. Ne
 - **ARL expires ~3 months**. If auth fails, re-extract from browser and update Infisical
 - **Null nodes in search edges** — Some GQL track search results contain `edge.node = None`. The script skips these silently, but if all edges for a query are null the track is reported as missed. This is a Deezer API quirk, not a script bug.
 - **0.5 scoring threshold is generous** — It catches nearly everything (103/103 in testing) but produces false matches on ambiguous track names. Example failures: Amira Elfeky's "Paradise" → I Prevail (0.79), Novelists' "WHERE TO FIND ME" → Bilmuri (0.77). These all scored well above 0.5 but got the wrong artist. Raise the threshold near line 117 in `deezer_create_playlist.py` if you prefer fewer false matches at the cost of more misses.
+- **Feature credits in top tracks** — `/artist/{id}/top` includes tracks where the artist is only a *feature* (e.g. "1x1 (feat. Nova Twins)", "Fuckboi (feat. Conquer Divide)"). The script can match these to the male-fronted primary artist's version (BMTH, Electric Callboy, Enter Shikari, League Of Legends, Justin Bieber). This is the #1 trap when curating female-fronted playlists: always verify attributions via `GET /playlist/{id}/tracks` after creation and repair (remove wrong IDs, add proper ones from the intended artist's top list, skipping feature tracks).
 - **`get_track_mix` has a different response shape than `search`** — Returns `mix.tracks[i].track` (flat list of `{track: ...}` objects), not `mix.tracks.edges[i].node`. Iterate with `for item in mix.tracks: node = item.track`. Also takes 3 required args: `track_ids` (list), `limit` (int), and `start_with_input_track` (bool).
 - **`search` returns `results.tracks.edges[].node`** — Not `tracks.edges` directly. Access via `results.results.tracks.edges`.
 - **Search errors in stderr** — The GQL API logs non-critical errors (album not found, playlist owner access denied) but search still returns results. Ignore the noise; check for actual data, not error messages.
@@ -266,6 +273,21 @@ Never use web search when the public API has a direct endpoint for the query. Ne
 - **Genre IDs are Deezer-specific** — Use the list above; don't guess
 - **`/radio/top` is unreliable** — Use `/radio/genres` + `/radio/lists` instead
 
+## Fixing False Matches After Creation
+
+The 0.5 threshold can drop in wrong-artist tracks (e.g. Midfield's "Echoes" → Pink Floyd, "Out of Time" → Zedd). Repair workflow:
+
+1. **Verify with public API** — search each suspect track, confirm the correct track ID exists:
+   ```bash
+   curl -s "https://api.deezer.com/search/track?q=artist:%22Midfield%22%20%22Echoes%22"
+   ```
+   Note: some collab singles are credited to a different artist on Deezer than expected (e.g. Thief Club's "Taking Time (feat. Hit The Lights)" is credited to FREE FRIENDS) — that's the right song, keep it.
+2. **Remove wrong tracks** — `remove_tracks_from_playlist(playlist_id=pid, track_ids=[...])` (method exists on DeezerGQLClient)
+3. **Add correct tracks by ID** — `add_tracks_to_playlist(playlist_id=pid, track_ids=[...])` with IDs from the public API search
+4. **Verify** — `GET /playlist/{id}/tracks` via public API and eyeball artist attributions
+
+Corrected tracks append at the end of the playlist rather than staying in position.
+
 ## Troubleshooting
 
 | Issue | Fix |
@@ -276,4 +298,5 @@ Never use web search when the public API has a direct endpoint for the query. Ne
 | GQL search returns 0 results | Fall back to public REST API search (`deezer` skill) |
 | Public API returns 0 for related artists | Some artists have empty related lists; try web search |
 | Playlist created but empty | `add_tracks_to_playlist` may have failed silently; check stderr |
+| Rerunning the script creates DUPLICATES | `deezer_create_playlist.py` always creates a fresh playlist with no dedup. Every run = one new playlist, even with identical input. Never rerun it just to re-read output (e.g. to get the URL) — that duplicates the playlist. Get the URL from the first run's JSON, or list playlists via GQL `get_user_playlists()` — in current deezer-python-gql it returns a `GetUserPlaylistsMe` OBJECT, not a tuple: access edges via `result.playlists.edges` (node fields: `id`, `title`, `estimated_tracks_count`) and delete extras with `delete_playlist(playlist_id=...)` |
 | Tracks matching wrong artists (high recall, low precision) | Raise the score threshold near line 117 in the script; 0.5 is tuned for recall, 0.8+ for precision |
