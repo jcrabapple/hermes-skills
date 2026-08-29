@@ -446,7 +446,9 @@ needs confirming — `fetch_live_tor_exits()` memoizes.
 
 Both `ip` and every entry in `ips[]` are checked (`account_ips()`). A missing
 `data/tor_exit_nodes.txt` logs a warning to stderr and disables the check rather
-than failing the run.
+than failing the run — the file is not shipped with this skill (it is a
+daily-refreshed cache), so run `refresh_signup_blocklists.py` once after
+installing to turn the check on.
 
 ### Running
 
