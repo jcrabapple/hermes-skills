@@ -4,16 +4,20 @@ This file contains detailed material moved from `SKILL.md` for progressive discl
 
 ## Cron Jobs
 
-Three hourly cron jobs use the scripts in this skill:
+Three hourly cron jobs use the scripts in this skill, staggered five minutes
+apart so they never contend for the API, plus one daily blocklist refresh:
 
-| Job | Script | Job ID | Schedule | Deliver |
-|-----|--------|--------|----------|---------|
-| Report Monitor | `mastodon_reports.py` | `eee50a40770f` | `0 * * * *` | Discord (origin) |
-| Signup Monitor | `mastodon_signups.py` | `e5a5c0362182` | `0 * * * *` | Discord (origin) |
-| Welcome Bot | `mastodon_welcome.py` | `bc88499f661a` | `0 * * * *` | Discord (origin) |
+| Job | Script | Schedule | Deliver |
+|-----|--------|----------|---------|
+| Report Monitor | `mastodon_reports.py` | `0 * * * *` | chat (origin) |
+| Signup Monitor | `mastodon_signups.py` | `5 * * * *` | chat (origin) |
+| Welcome Bot | `mastodon_welcome.py` | `10 * * * *` | chat (origin) |
+| Blocklist refresh | `refresh_signup_blocklists.py` | `0 3 * * *` | local (`no_agent`) |
 
-All three use Gemini 2.5 Flash (cheap, fast for JSON formatting) and the
-`terminal` toolset. All go `[SILENT]` when there's nothing to report.
+The three monitors use a cheap fast model (Gemini 2.5 Flash) for JSON formatting
+and the `terminal` toolset. All go `[SILENT]` when there's nothing to report. The
+refresh job runs no LLM at all: it downloads the disposable-domain list and the
+Tor bulk exit list, prints one line per list, and only alerts on a non-zero exit.
 
 ## Pitfalls
 
@@ -43,7 +47,9 @@ All three use Gemini 2.5 Flash (cheap, fast for JSON formatting) and the
 
 - **Distinguishing auto-rejected from escalated in cron responses.** The signup monitor's output uses emoji prefixes: 🚫 = auto-rejected (script already called the reject API), ⚠️ = escalated (needs the user's decision). When the user replies "Reject" to a 🚫 message, the account is already rejected — confirm this and suggest adding the email domain to the blocklist instead of calling the reject API again. When the user replies "Reject" to a ⚠️ message, call the reject API manually with the account ID from the admin URL.
 
-- **Always patch both script copies.** The signup script lives in two places: `~/.hermes/scripts/mastodon_signups.py` (what the cron job runs) and `~/.hermes/skills/social-media/mastodon-admin/scripts/mastodon_signups.py` (the skill source). When adding domains, fixing bugs, or changing logic, update both. The skill copy is the canonical source; the scripts copy is the runtime copy.
+- **Tor exit screening never rejects on a stale list.** `tor_exit_status()` in `mastodon_signups.py` returns `confirmed` / `unverified` / `no`. A cached hit older than `TOR_CACHE_MAX_AGE_HOURS` (36) is re-checked against `https://check.torproject.org/torbulkexitlist` before any rejection: if the IP is gone from the live list the Tor signal is dropped entirely, and if the fetch fails the signup escalates with a "stale, live check unavailable" reason. Do not "simplify" this into a plain set-membership test — exit relays churn and their addresses get reassigned to ordinary users. Symptom of getting it wrong: a real neighbor auto-rejected over an IP that stopped being an exit weeks ago. Also never move the plain Tor rejection above the non-DMV / spam / empty-invite checks; those produce a more specific reason for the same decision.
+
+- **Always patch every script copy.** The signup script lives in two places on a live install: `~/.hermes/scripts/mastodon_signups.py` (what the cron job runs) and `~/.hermes/skills/social-media/mastodon-admin/scripts/mastodon_signups.py` (the skill source, canonical). When adding domains, fixing bugs, or changing logic, update both, then `diff` them.
 
 - **Username as location signal — design tradeoffs (see `references/username-signal-design.md`).** The signup classifier accepts `DMV_USERNAME_PATTERNS` matches (e.g. `vegan_baltimore`, `nova_writer`, `arlington_dev`) as approval signal when invite text is silent. Spammer-gameable by design, so the token list is intentionally conservative: full city names only, no state abbreviations (`md`/`va`/`dc`), no common surnames (`fairfax`, `shaw`, `bowie`, `richmond`, `norfolk`, `vienna`). Order of precedence matters: non-DMV location in invite text still rejects even if username is DMV, because invite text reflects stated intent. When adding tokens, follow the rules-of-thumb documented in the source comment above `DMV_USERNAME_PATTERNS` AND summarized in `references/username-signal-design.md`.
 

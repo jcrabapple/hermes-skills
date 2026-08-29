@@ -372,10 +372,11 @@ A monitoring script at `scripts/mastodon_signups.py` handles this automatically:
    paginating with `max_id` until a short page (v1 caps `limit` at 100).
    **Not `status=pending`** — v1 drops that param and returns every active
    local account instead; see the quirks reference.
-2. Classifies each based on the invite request text:
+2. Classifies each based on the invite request text, the username, the email
+   domain, and the registration IP:
    - **Approve**: Invite request mentions a DMV-area location (city, county, state, or "DMV")
-   - **Reject**: Non-DMV location mentioned, disposable email domain, spam indicators, or empty request
-   - **Escalate**: Has text but no DMV mention and no clear spam (borderline case)
+   - **Reject**: Non-DMV location mentioned, disposable email domain, spam indicators, empty request, or a confirmed Tor exit IP with no DMV connection anywhere
+   - **Escalate**: Has text but no DMV mention and no clear spam, or a Tor exit IP that *does* claim a DMV connection
 3. Auto-acts on approve/reject, escalates the rest to the user
 4. Treats 403 on approve/reject as "already done" (success)
 5. Reports `filter_faults` — an `approved=True` row coming back from a
@@ -398,7 +399,10 @@ The script checks invite requests against:
 The script checks email domains against the canonical community blocklist from
 [disposable-email-domains/disposable-email-domains](https://github.com/disposable-email-domains/disposable-email-domains)
 (8,200+ domains). The list is stored at `data/disposable_email_domains.txt` and
-refreshed weekly via cron.
+refreshed daily by `scripts/refresh_signup_blocklists.py` run as a `no_agent`
+cron job, which installs the Tor exit list in the same pass. Both writes are
+atomic and gated on a sanity floor, so a truncated download or an error page can
+never wipe a working list.
 
 - **Canonical list** — `data/disposable_email_domains.txt`: loaded at runtime by `load_disposable_domains()`. One domain per line, refreshed weekly.
 - **Manual additions** — `SPAM_EMAIL_DOMAINS` set in the script: domains added manually that haven't made it into the upstream list yet. The loader merges these with the canonical list.
@@ -410,6 +414,39 @@ refreshed weekly via cron.
   - International: UK, Germany, Brazil, Vietnam, Nigeria, Canada, etc.
   - US states/cities outside DMV: all 50 states plus major cities (San Diego, New York, Chicago, Seattle, Miami, etc.)
   - **Two-letter codes match UPPERCASE-only** (`NON_DMV_ABBREVIATIONS`, checked against original text): "Austin, TX" rejects, but lowercase `in`/`ok`/`or`/`me`/`hi`/`la`/`ma`/`mo`/`oh`/`co`/`ms`/`id` can NEVER reject because they're common English words. False negatives are cheap (account escalates to the user); false rejections are not. Added 2026-08-04 after `hejzul` was mis-flagged "Non-DMV: in, ok". Same rule applies to DMV abbreviations (`DMV_STATE_ABBREVIATIONS`): lowercase `va`/`de`/`pa` don't auto-approve (Spanish/French words), uppercase MD/VA/DC/WV/DE/PA do.
+
+### Tor Exit Screening
+
+The registration IP is checked against the Tor bulk exit list
+(`data/tor_exit_nodes.txt`, from `https://check.torproject.org/torbulkexitlist`,
+refreshed daily). Arriving over Tor is not a violation on its own — the spam
+signups worth auto-rejecting came from an exit relay *and* had no local
+connection, so the pair is the signal, never the IP alone.
+
+Two outcomes, both in `classify_account()`:
+
+| Situation | Action |
+|-----------|--------|
+| Tor exit IP, no DMV mention in invite text **or** username | **reject** — this used to land in escalate as "no DMV area mentioned, no clear spam indicators" |
+| Tor exit IP **and** a DMV signal (invite text or username) | **escalate** — a privacy-conscious local is never auto-rejected *or* auto-approved on a Tor IP |
+
+Precedence: disposable email fires first, then the Tor+DMV escalation, then the
+normal DMV approval, then non-DMV location / spam / empty-invite rejections, and
+only then the plain Tor rejection. A more specific reason therefore always wins
+the message the admin sees.
+
+**Freshness matters more here than for domains, because exit relays churn.**
+`TOR_CACHE_MAX_AGE_HOURS = 36`: on a cached hit older than that,
+`tor_exit_status()` re-fetches the live list before rejecting. If the live list
+no longer has the IP, the Tor signal is dropped entirely (the relay left the
+network — do not punish whoever holds the address now). If the live fetch fails,
+the signup escalates with a "stale, live check unavailable" reason instead of
+being rejected. One network call per run at most, and only when a cached hit
+needs confirming — `fetch_live_tor_exits()` memoizes.
+
+Both `ip` and every entry in `ips[]` are checked (`account_ips()`). A missing
+`data/tor_exit_nodes.txt` logs a warning to stderr and disables the check rather
+than failing the run.
 
 ### Running
 

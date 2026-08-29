@@ -27,6 +27,19 @@ DISPOSABLE_DOMAINS_FILE = os.path.expanduser(
     "~/.hermes/skills/social-media/mastodon-admin/data/disposable_email_domains.txt"
 )
 
+# Tor bulk exit list, refreshed by ~/.hermes/scripts/refresh_signup_blocklists.py
+# from https://check.torproject.org/torbulkexitlist. Arriving over Tor is not a
+# violation on its own, but "Tor exit + no DMV connection anywhere in the request"
+# has been the signature of every spam ring this instance has seen.
+TOR_EXIT_FILE = os.path.expanduser(
+    "~/.hermes/skills/social-media/mastodon-admin/data/tor_exit_nodes.txt"
+)
+TOR_BULK_EXIT_URL = "https://check.torproject.org/torbulkexitlist"
+# Exit relays churn. A cache older than this gets a live re-check before any
+# Tor-based rejection, so an IP that has since left the network cannot
+# auto-reject a real neighbor.
+TOR_CACHE_MAX_AGE_HOURS = 36
+
 INSTANCE = "your.instance"
 API_BASE = f"https://{INSTANCE}/api/v1"
 TOKEN_FILE = os.path.expanduser("~/.hermes/secrets/mastodon_token")
@@ -355,6 +368,104 @@ def load_disposable_domains():
     return domains
 
 
+# Cache the Tor exit set (and one live-fetch result) per run
+_tor_exits_cache = None
+_tor_live_cache = None  # None = not attempted, False = unavailable, set = live list
+
+
+def load_tor_exits():
+    """Load the cached Tor bulk exit list. A missing file disables the check."""
+    global _tor_exits_cache
+    if _tor_exits_cache is not None:
+        return _tor_exits_cache
+    exits = set()
+    if os.path.exists(TOR_EXIT_FILE):
+        with open(TOR_EXIT_FILE) as f:
+            for line in f:
+                line = line.strip()
+                if line and not line.startswith('#'):
+                    exits.add(line)
+    else:
+        print(f"WARNING: {TOR_EXIT_FILE} not found - Tor exit screening disabled",
+              file=__import__('sys').stderr)
+    _tor_exits_cache = exits
+    return exits
+
+
+def tor_cache_age_hours():
+    """Age of the cached exit list in hours, or None when the file is absent."""
+    try:
+        return (time.time() - os.path.getmtime(TOR_EXIT_FILE)) / 3600.0
+    except OSError:
+        return None
+
+
+def fetch_live_tor_exits():
+    """Fetch the live bulk exit list. Returns a set, or None when unavailable.
+
+    Memoized: at most one network call per run, and only when a cached hit
+    needs confirming.
+    """
+    global _tor_live_cache
+    if _tor_live_cache is not None:
+        return _tor_live_cache or None
+    try:
+        req = urllib.request.Request(
+            TOR_BULK_EXIT_URL,
+            headers={"User-Agent": "hermes-mastodon-admin/1.0"},
+        )
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            body = resp.read().decode("utf-8", "replace")
+    except Exception:
+        _tor_live_cache = False
+        return None
+    live = {ln.strip() for ln in body.splitlines()
+            if ln.strip() and not ln.strip().startswith('#')}
+    # A truncated response or an error page must never clear a real match.
+    if len(live) < 100:
+        _tor_live_cache = False
+        return None
+    _tor_live_cache = live
+    return live
+
+
+def account_ips(account):
+    """Every IP the admin API reports for an account, primary IP first."""
+    ips = []
+    primary = (account.get("ip") or "").strip()
+    if primary:
+        ips.append(primary)
+    for entry in account.get("ips") or []:
+        ip = entry.get("ip") if isinstance(entry, dict) else entry
+        ip = (ip or "").strip()
+        if ip and ip not in ips:
+            ips.append(ip)
+    return ips
+
+
+def tor_exit_status(account):
+    """Classify an account's IPs against the Tor exit list.
+
+    Returns (state, ip):
+      ("confirmed", ip)  - a Tor exit per a fresh cache or a live re-check
+      ("unverified", ip) - cached hit, cache stale, live check unavailable
+      ("no", None)       - no evidence, including a hit the live list cleared
+    """
+    exits = load_tor_exits()
+    if not exits:
+        return ("no", None)
+    hit = next((ip for ip in account_ips(account) if ip in exits), None)
+    if not hit:
+        return ("no", None)
+    age = tor_cache_age_hours()
+    if age is not None and age <= TOR_CACHE_MAX_AGE_HOURS:
+        return ("confirmed", hit)
+    live = fetch_live_tor_exits()
+    if live is None:
+        return ("unverified", hit)
+    return ("confirmed", hit) if hit in live else ("no", None)
+
+
 def load_token():
     with open(TOKEN_FILE) as f:
         return f.read().strip()
@@ -398,6 +509,11 @@ def find_matches(text, patterns, case_sensitive=False):
         if re.search(pattern, text, flags):
             clean = pattern.replace(r'\b', '').replace(r'\s+', ' ')
             clean = clean.replace(r'\.', '').replace(r'-?\s*', ' ')
+            # Username patterns carry token-boundary groups; strip them so a
+            # reason string read by a human says "silver spring", not
+            # "(?:^|_|-)silver[_-]?spring(?:_|-|$)".
+            clean = clean.replace('(?:^|_|-)', '').replace('(?:_|-|$)', '')
+            clean = clean.replace('[_-]?', ' ')
             clean = clean.strip()
             if clean not in matches:
                 matches.append(clean)
@@ -442,6 +558,18 @@ def classify_account(account):
     if is_spam_email:
         return {"action": "reject", "reason": f"Disposable email domain: {email_domain}"}
 
+    # Tor exit screening. A Tor signup that DOES claim a DMV connection (invite
+    # text or username) goes to a human instead of being auto-approved or
+    # auto-rejected, so a privacy-conscious local is never silently dropped.
+    tor_state, tor_ip = tor_exit_status(account)
+    if tor_state in ("confirmed", "unverified") and (dmv_matches or username_dmv_matches):
+        signal = ", ".join((dmv_matches + username_dmv_matches)[:2])
+        stale = "" if tor_state == "confirmed" else " (cached list stale, unverified)"
+        return {
+            "action": "escalate",
+            "reason": f"Tor exit IP {tor_ip}{stale} but claims DMV connection: {signal}",
+        }
+
     # Primary: invite text mentions a DMV location.
     if dmv_matches:
         return {"action": "approve", "reason": f"DMV area mentioned: {', '.join(dmv_matches[:3])}"}
@@ -461,6 +589,19 @@ def classify_account(account):
 
     if not invite_request.strip():
         return {"action": "reject", "reason": "Empty invite request"}
+
+    # Tor exit and no DMV connection anywhere in the request. This is the case
+    # that used to land in escalate as "no DMV area mentioned, no clear spam".
+    if tor_state == "confirmed":
+        return {
+            "action": "reject",
+            "reason": f"Signup from Tor exit IP {tor_ip}, no DMV connection",
+        }
+    if tor_state == "unverified":
+        return {
+            "action": "escalate",
+            "reason": f"Tor exit IP {tor_ip} per cached list (stale, live check unavailable)",
+        }
 
     # Secondary: username clearly references a DMV location. Only used when
     # invite text has no conflicting signals (non-DMV locations, spam,
