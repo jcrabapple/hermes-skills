@@ -228,6 +228,12 @@ Operational playbooks for immutable Linux (Aurora/Fedora), services, tunnels, se
 | [`career/hiring-manager-prep`](career/hiring-manager-prep/) | Prepare for a specific meeting with a named interviewer — company and person research, talking points |
 | [`career/job-listing-investigation`](career/job-listing-investigation/) | Investigate job listings to identify the hiring company and find free alternative application channels |
 
+### Privacy & Security
+
+| Skill | What it does |
+|---|---|
+| [`unbroker`](unbroker/) | Remove a consenting person's info from data brokers and people-search sites. Fork of the upstream Hermes optional skill (by SHL0MS, MIT) with a field-verified FastPeopleSearch/TruePeopleSearch/SearchPeopleFree/CyberBackgroundChecks/USPhoneBook playbook and real-Chrome CDP helpers |
+
 ### Recommended External Skills
 
 Skills not maintained here but worth installing alongside Hermes:
