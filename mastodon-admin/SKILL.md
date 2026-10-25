@@ -172,7 +172,7 @@ curl -sS -X POST "https://your.instance/api/v1/admin/accounts/$ACCOUNT_ID/action
 | `sensitive` | Force all user's media as sensitive |
 
 **Remote accounts CAN be suspended** through this same endpoint (a local
-suspension of the remote account; content is removed locally). Do not tell Jason
+suspension of the remote account; content is removed locally). Do not tell the admin
 the only options are limit/ignore just because `target_account.domain` is set.
 Pass `report_id` so the action attaches to the report and flips
 `action_taken` automatically.
