@@ -171,6 +171,19 @@ curl -sS -X POST "https://your.instance/api/v1/admin/accounts/$ACCOUNT_ID/action
 | `none` | No action, just send a warning message (use with `warning=1`) |
 | `sensitive` | Force all user's media as sensitive |
 
+**Remote accounts CAN be suspended** through this same endpoint (a local
+suspension of the remote account; content is removed locally). Do not tell Jason
+the only options are limit/ignore just because `target_account.domain` is set.
+Pass `report_id` so the action attaches to the report and flips
+`action_taken` automatically.
+
+**Pitfall — empty 200 response.** The action endpoint returns `{}` with HTTP
+200. That is success, not failure, and it carries no account state back. Verify
+by re-fetching `admin/accounts/$ACCOUNT_ID` and asserting `suspended: true`
+(or `silenced`), then confirm the report shows `action_taken: true`, then
+resolve it. `suspended_at` may still read `null` on the fetch — the boolean is
+the field that matters.
+
 **Parameters:**
 - `type` (required) — one of: `silence`, `suspend`, `disable`, `sensitive`, `none`
 - `warning` — `0` (no warning email) or `1` (send warning email to user)
