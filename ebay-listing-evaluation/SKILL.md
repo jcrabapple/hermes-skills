@@ -28,8 +28,9 @@ triggers:
 6. **Cross-reference new price** — a used deal is only good if the discount is real
 
 ## Pitfalls
-- `web_extract` **always fails** on eBay — returns "Pardon Our Interruption" bot detection page
-- `browser_navigate` hits eBay's CAPTCHA challenge initially but resolves on snapshot refresh
+- `web_extract` **always fails** on eBay — bot detection, not page content. Do not retry it there; go straight to the browser.
+- An eBay search page that renders "Error Page | eBay" / "Something went wrong on our end" is a soft bot block, not a dead site: reload the same URL with 4–6 second waits and it resolves within a few attempts. Retry with backoff before concluding anything about the query.
+- The Sold/Completed filter (`LH_Sold=1&LH_Complete=1`) escalates to a hard human-verification wall ("Security Measure" page). Do not attempt to solve it — abandon sold-price data and price from live listings instead.
 - The browser snapshot often truncates before showing price/specs
 - Don't optimize for the wrong axis (e.g., max zoom when they need low-light performance)
 
@@ -43,7 +44,7 @@ triggers:
 3. **Search for comparable pricing:**
    - Search Amazon for the same model + config (new and "used - like new")
    - Search for the model on other retailers (Walmart, Best Buy) if relevant
-   - Search eBay sold listings if auction context matters
+   - Search eBay live listings (used filter, price+shipping sort) for market price; sold-price data sits behind a human verification wall — skip it
 4. **Extract retailer pages** with `web_extract` (works fine on Amazon, Walmart, etc.)
 5. **Deliver verdict** with:
    - % discount vs new and vs used market price

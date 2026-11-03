@@ -13,6 +13,36 @@ related_skills:
 
 Build a weekly new releases report from the user's Last.fm top artists, cross-referenced with MusicBrainz release dates and Deezer metadata.
 
+## As actually deployed (read this first)
+
+The live weekly job does **not** follow the steps below. A pre-run script,
+`~/.hermes/scripts/weekly_music_digest.py`, does the whole pipeline deterministically: Last.fm top
+artists, MusicBrainz release groups, Deezer enrichment, inline cover attachments, and the send
+itself over stdlib `urllib` REST (the `agentmail` SDK is not in the cron interpreter's venv, and a
+rebuilt env drops it silently). Its stdout proves the send: the last line is
+`✅ Email sent successfully.`
+
+Consequences for an agent run:
+
+- **It writes no results JSON.** It never dumps `/tmp/weekly_music_digest.json`, even though the cron
+  prompt claims it does. Do not treat that path as required, and do not resend because it is missing.
+- **Your job is verification, not composition.** Read the sent message back from the inbox (list the
+  inbox, take the newest message, fetch it with its id URL-encoded) and confirm the subject date,
+  recipient, and attachment count. Sending a second email duplicates the digest in the user's inbox.
+- **Never resend from the agent side when the script already reported success.** If the script line
+  is absent or reads `ERROR:`, then diagnose the script and rerun it, not a hand-built send.
+- The workflow below is the reference implementation for the logic and for building a digest by hand
+  or in a new job; it is not the shape of the existing cron run.
+- **`delivery_failed` on this job is usually NOT a send failure.** The digest email is sent by the
+  script itself; the cron job's `deliver` target only carries the agent's verification report. A
+  `last_delivery_error` like `bot-chat delivery to profile 'default' unverified: not_found` means
+  the Bot Chat delivery door refused the report (unbound/stale canonical Bot Chat row), not that
+  the digest failed. Confirm via the script stdout line `✅ Email sent successfully.` before
+  touching anything. House policy (ops pack): routine jobs deliver `local`; the job was repointed
+  from `bot-chat:default` to `local` on 2026-10-31 after exactly this failure. To restore bot-chat
+  delivery system-wide, open the Bot Chat surface in the desktop app once (logged in) so the native
+  open adopts/binds the canonical row.
+
 ## Data Sources
 
 | Source | Purpose | Auth |
@@ -65,7 +95,7 @@ import time, requests
 from datetime import datetime, timedelta
 
 MB_BASE = "https://musicbrainz.org/ws/2/"
-HEADERS = {"User-Agent": "HermesAgent/1.0 (your-agent@agentmail.to)"}
+HEADERS = {"User-Agent": "HermesAgent/1.0 (your-you@example.com)"}
 now = datetime.now()
 
 def parse_date(d):
@@ -91,8 +121,7 @@ def get_mb_releases(artist_name):
     all_rgs, offset = [], 0
     while True:
         resp = requests.get(f"{MB_BASE}release-group",
-            params={"artist": mbid, "fmt": "json", "limit": 100, "offset": offset,
-                    "type": "album|ep|single|compilation"},
+            params={"artist": mbid, "fmt": "json", "limit": 100, "offset": offset},
             headers=HEADERS, timeout=10)
         d = resp.json()
         rgs = d.get("release-groups", [])
@@ -118,9 +147,9 @@ def get_mb_releases(artist_name):
             "type": rg.get("primary-type", ""),
             "mbid": rg.get("id", "")
         }
-        if now - timedelta(days=30) <= rel_date <= now and item["type"] == "album":
+        if now - timedelta(days=30) <= rel_date <= now and (item["type"] or "").lower() == "album":
             out.append(item)
-        elif now < rel_date <= now + timedelta(days=90) and item["type"] == "album":
+        elif now < rel_date <= now + timedelta(days=90) and (item["type"] or "").lower() == "album":
             coming.append(item)
     return out, coming
 
@@ -322,8 +351,8 @@ for cid, path in cover_attachments:
     os.unlink(path)  # clean up temp file
 
 client.inboxes.messages.send(
-    inbox_id="your-agent@agentmail.to",
-    to=["you@your-domain.com"],
+    inbox_id="you@example.com",
+    to=["you@example.com"],
     subject=f"New Music Digest — {today}",
     text=text,
     html=html,

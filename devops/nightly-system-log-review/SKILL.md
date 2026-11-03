@@ -107,7 +107,7 @@ Use AgentMail Python SDK to send the report. Format as plain text for best deliv
 
 ```python
 client.inboxes.messages.send(
-    inbox_id="your-agent@agentmail.to",
+    inbox_id="you@example.com",
     to="recipient@example.com",
     subject="Nightly Log Review - YYYY-MM-DD",
     text=report_text
@@ -141,7 +141,7 @@ client.inboxes.messages.send(
 - **grep date patterns:** Use `YYYY-MM-DD` format matching the log timestamps (errors.log uses `2026-04-27`, journalctl uses `Apr 27`). Always use dynamic dates in scripts: `$(date +%Y-%m-%d)` for errors.log format, `$(date +"%b %d")` for journalctl format. Never hardcode dates — cron scripts that hardcode will only work on that one day.
 - **Dynacat errors repeat every ~25-30 minutes** -- don't report each occurrence individually, summarize as "X occurrences of dead feed URLs".
 - **Don't call tools not available in cron context.** In cron sessions, `delegate_task`, `memory`, `patch`, and `browser_console` are not available or not functional. If the cron job prompt instructs you to use these tools, report the prompt template as needing a fix rather than attempting unavailable tools. Email delivery should use the AgentMail Python SDK via `python3 -c` or a heredoc script to `/tmp/`.
-- **git stash conflicts from auto-update.** When hermes-agent auto-updates, it may leave files in conflicted state. The stashed changes are preserved with a ref like `0dcd97d2…`. Flag 14+ conflicted files as [HIGH] priority in the report -- recommend running `hermes update` interactively to resolve, or `git stash drop` to discard local changes.
+- **git stash conflicts from auto-update.** When hermes-agent auto-updates, it may leave files in conflicted state. The stashed changes are preserved with a ref like `0dcd97d28df3d62f...b7b0`. Flag 14+ conflicted files as [HIGH] priority in the report -- recommend running `hermes update` interactively to resolve, or `git stash drop` to discard local changes.
 - **Stale errors get reported as current — verify error currency before alerting.** A common failure mode: an error string appears in the 24h log window (so the LLM dutifully includes it in the report) but the last actual occurrence was hours or days ago and the underlying problem has since resolved. The reviewer greps by pattern; it does not check whether the failure is *still happening*. The fix is a one-liner: for any error you intend to escalate, check its **most recent** timestamp, not just its count.
   ```bash
   # Bad: how many times did this error appear in 24h?

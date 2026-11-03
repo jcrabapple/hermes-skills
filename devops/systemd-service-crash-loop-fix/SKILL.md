@@ -47,12 +47,12 @@ Common errors:
 which node python3  # from your shell (works)
 
 # Check what PATH systemd sees
-cat ~/.config/systemd/user/<service>.service | grep -i path
+cat ~.config/systemd/user/<service>.service | grep -i path
 
 # Confirm the binary exists
-ls -la ~/.nvm/versions/node/*/bin/node
-ls -la ~/.pyenv/shims/python3
-ls -la $(brew --prefix)/bin/*
+ls -la ~.nvm/versions/node/*/bin/node
+ls -la ~.pyenv/shims/python3
+ls -la /home/linuxbrew/.linuxbrew/bin/*
 ```
 
 ## Fix
@@ -70,7 +70,7 @@ After=network.target
 [Service]
 Type=simple
 WorkingDirectory=<app-dir>
-Environment="PATH=~/.nvm/versions/node/v22.21.1/bin:/usr/local/bin:/usr/bin:/bin"
+Environment="PATH=~.nvm/versions/node/v22.21.1/bin:/usr/local/bin:/usr/bin:/bin"
 ExecStart=<full-path-to-binary> <args>
 Restart=on-failure
 RestartSec=10
@@ -92,10 +92,10 @@ systemctl --user status <service>.service
 
 | Manager | Runtime | PATH entry |
 |---|---|---|
-| nvm | node | `~/.nvm/versions/node/vXX.XX.X/bin` |
-| pyenv | python | `~/.pyenv/shims:~/.pyenv/bin` |
-| volta | node/npm | `~/.volta/bin` |
-| linuxbrew | any | `$(brew --prefix)/bin` |
+| nvm | node | `~.nvm/versions/node/vXX.XX.X/bin` |
+| pyenv | python | `~.pyenv/shims:~.pyenv/bin` |
+| volta | node/npm | `~.volta/bin` |
+| linuxbrew | any | `/home/linuxbrew/.linuxbrew/bin` |
 
 ## Pitfalls
 

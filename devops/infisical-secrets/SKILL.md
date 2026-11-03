@@ -68,7 +68,7 @@ eval "$(infisical-env)"
 
 2. For multi-line files (e.g. JSON), use the variable pattern (NOT `@file` quoting):
    ```bash
-   CONTENT=$(cat ~/.hermes/secrets/file.json)
+   CONTENT=$(cat ~.hermes/secrets/file.json)
    infisical secrets set "JSON_SECRET=$CONTENT" \
      --projectId af3b8a09-35ab-4acc-b0ea-c4ef2201eb29 --env dev
    ```
@@ -108,14 +108,27 @@ This is the cleanest pattern — secrets appear as env vars only to the wrapped 
 
 ## Pitfalls
 
+00. **A new terminal session has no Infisical login**: `infisical secrets set` / `run` then
+   try an interactive login and fail (`Unable to parse domain url`). Run
+   `eval "$("$HOME/.local/bin/infisical-login")"` first, or use the API pattern below, which
+   only needs `~/.cache/infisical/token`. Secrets present: AMO_JWT_ISSUER / AMO_JWT_SECRET
+   (Firefox add-on signing, AMO account jcrabapple).
+
+0. **CLI v0.43 ignores `KEY=@/path` entirely and stores the literal string `@/path`** (verified 2026-10-13), and
+   putting a value inline exposes it in argv. To set a secret without argv exposure, PATCH (existing) or POST (new)
+   `https://app.infisical.com/api/v3/secrets/raw/<NAME>` from Python urllib with JSON body
+   `{workspaceId, environment, secretPath: "/", secretValue}` and `Authorization: Bearer <~/.cache/infisical/token>`,
+   then GET the same URL with `?workspaceId=...&environment=dev&secretPath=/` and compare in-process (never print).
+   `secrets set` output can echo values in its table: send it to /dev/null.
+
 1. **`@file` syntax is relative, not absolute, AND must NOT be wrapped in quotes.**
    The `infisical secrets set KEY=@file` form resolves paths relative to the current
    directory, not `$HOME`. Always use absolute paths.
    **Critical:** Wrapping the entire `KEY=@/absolute/path` in quotes prevents the CLI
    from parsing the `@` prefix, storing the literal string `@/path/to/file` as the
    secret value instead of the file contents.
-   - ✅ `infisical secrets set "JSON_KEY=@~/.hermes/secrets/file.json"` — OK
-   - ❌ `infisical secrets set "\"JSON_KEY=@~/path\""` — extra quoting breaks `@`
+   - ✅ `infisical secrets set "JSON_KEY=@~.hermes/secrets/file.json"` — OK
+   - ❌ `infisical secrets set "\"JSON_KEY=@~path\""` — extra quoting breaks `@`
    - ❌ `infisical secrets set JSON_KEY=@~/.hermes/secrets/file.json` — tilde not expanded
    **Always verify after setting:** Read back and confirm it's file content, not a literal path:
    ```bash
@@ -123,7 +136,7 @@ This is the cleanest pattern — secrets appear as env vars only to the wrapped 
    ```
    If it shows `@/home/...` instead of JSON, delete and re-set using the variable pattern:
    ```bash
-   CONTENT=$(cat ~/.hermes/secrets/file.json)
+   CONTENT=$(cat ~.hermes/secrets/file.json)
    infisical secrets set "JSON_KEY=$CONTENT" --projectId $PROJECT_ID --env dev
    ```
 

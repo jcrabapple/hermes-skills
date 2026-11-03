@@ -1,6 +1,6 @@
 ---
 name: kagi-web-backend
-description: Add or maintain Kagi CLI as a web search/extract backend in Hermes Agent's tools/web_tools.py
+description: Add or maintain Kagi CLI as a web search/extract backend in Hermes Agent's tools/web_tools.py. For using the kagi-tools plugin's tools day-to-day, see kagi-tools-guide.
 version: 1.1
 ---
 

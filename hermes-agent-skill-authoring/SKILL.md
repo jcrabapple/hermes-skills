@@ -219,7 +219,7 @@ rm -rf /tmp/REPO
 
 - **Don't publish real trip-specific or transaction-specific data as the "example".** This includes real flight numbers (`UA1234`), hotel names, car rental confirmation numbers, real PNRs, real restaurant reservations, real bank transaction IDs, real street addresses. These look like illustrative placeholders to the author but are personal history. Either invent plausible-but-fake example data, or use generic placeholders like `<flight-number>` and `<confirmation-code>`.
 
-- **Partial redaction is not redaction.** A phone number shown as `+140****8075` still leaks the area code (401) and last 4 digits — that's enough to identify a person, especially in a small sample (one user on a single platform). Credit-card `**** **** **** 1234`, SSN `***-**-1234`, and IP `192.168.1.***` have the same problem. Either fully mask (`+1-XXX-XXX-XXXX`, `XXXX-XXXX-XXXX-1234` is borderline), use a structural placeholder (`+1-REDACTED`, `<phone-number>`), or — best — move the value to an env var and never embed it in the file at all. The audit script now flags any `+1`-prefixed digit-or-asterisk pattern, including partial-redaction forms.
+- **Partial redaction is not redaction.** A phone number shown as `+1-555-555-5555` still leaks the area code (401) and last 4 digits — that's enough to identify a person, especially in a small sample (one user on a single platform). Credit-card `**** **** **** 1234`, SSN `***-**-1234`, and IP `192.168.1.***` have the same problem. Either fully mask (`+1-XXX-XXX-XXXX`, `XXXX-XXXX-XXXX-1234` is borderline), use a structural placeholder (`+1-REDACTED`, `<phone-number>`), or — best — move the value to an env var and never embed it in the file at all. The audit script now flags any `+1`-prefixed digit-or-asterisk pattern, including partial-redaction forms.
 
 - **When you find one leak, sweep all local skills.** Leaks cluster — a user who hardcodes one API key has usually hardcoded others. After finding the first leak, run the audit script (see "Pre-publish automation" below) against every skill in `~/.hermes/skills/` that might ever be exported, not just the one you're publishing today. A pre-publish sweep of 6 local skills in one session turned up 2 separate hardcoded API keys (Last.fm, AviationStack) plus family-name data in a third skill's example template.
 
@@ -259,7 +259,7 @@ grep -rInE 'https?://[a-z0-9-]+\.(pikapod\.net|example\.com|ngrok\.io)' "$SKILL_
   || echo "✓ no personal instance URLs"
 
 # User-specific paths and home dir
-grep -rInE '(/home/jason/|~/Documents/Obsidian|/Users/[a-z]+/)' "$SKILL_DIR" \
+grep -rInE '(~|~/Documents/Obsidian|/Users/[a-z]+/)' "$SKILL_DIR" \
   || echo "✓ no personal paths"
 
 # Personal usernames in service APIs

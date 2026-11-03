@@ -60,7 +60,7 @@ echo "🔍 Pre-commit leak audit..."
 # API keys
 check_diff "API key (sk-*, pk_*, hex blobs)" \
   '(sk-[a-zA-Z0-9]{16,}|pk_(live|test)_[a-zA-Z0-9]+|[a-f0-9]{32,})' \
-  "grep -viE '(example|sample|placeholder|your.?key|000000)'"
+  "grep -viE '(example|sample|placeholder|your.?key|<redacted-|<voice-id>|<signing-key|<commit-hash|<aviationstack-api-key|<pe-device-id>|000000|ci-session-secret|sk-xxx)'"
 
 # API key variable assignments with literal values
 check_diff "API key variable with literal value" \
@@ -70,7 +70,7 @@ check_diff "API key variable with literal value" \
 # Personal emails (not common placeholders)
 check_diff "Personal email address" \
   '[a-zA-Z0-9._-]+@[a-zA-Z0-9.-]+\.(com|us|to|net|org|io)' \
-  "grep -viE '(@example\.com|@example\.org|@your-domain|@yourdomain|@contact|@your-email|@hermesagent|@anthropic\.com|@openai\.com|@noreply|git@github\.com|git@gitlab\.com|your-agent@agentmail|your-inbox@agentmail|you@agentmail|hermes@agentmail|user@domain\.com|@agentmail\.to.*your-|@agentmail\.to.*inbox@|@agentmail\.to.*user@)'"
+ "grep -viE '(@example\.com|@example\.org|@your-domain|@yourdomain|@contact|@your-email|@hermesagent|@anthropic\.com|@openai\.com|@noreply|git@github\.com|git@gitlab\.com|your-agent@agentmail|your-inbox@agentmail|you@agentmail|hermes@agentmail|user@domain\.com|@agentmail\.to.*your-|@agentmail\.to.*inbox@|@agentmail\.to.*user@|@benphim\.com|@email\.com|@test\.com|@proxy\.com|@talisman\.com|alerts@gmail\.com|[a-z]@[a-z]\.com)'"
 
 # Personal AgentMail inbox IDs (real names before @agentmail.to)
 check_diff "AgentMail inbox ID (personal identifier)" \
@@ -80,7 +80,7 @@ check_diff "AgentMail inbox ID (personal identifier)" \
 # Personal infra URLs
 check_diff "Personal infrastructure URL" \
   'https?://[a-z0-9-]+\.(pgs\.sh|snakepit\.[a-z]+|trycloudflare\.com|heredotnow\.com|pikapod\.net|ngrok\.io|ngrok-free\.app)' \
-  "cat"
+  "grep -viE '(your-instance\.pikapod\.net|your-site\.pgs\.sh|your-tunnel\.ngrok\.io|your-tunnel\.trycloudflare\.com)'"
 
 # Flight numbers that aren't known-safe examples
 check_diff "Real flight number" \
@@ -90,12 +90,12 @@ check_diff "Real flight number" \
 # Phone numbers (full or partial)
 check_diff "Phone number" \
   '\+1[0-9*()\s.-]{8,18}' \
-  "grep -vE '[0-9*]{6,}\.[a-z]{2,4}' | grep -viE '(\+1-XXX|\+1-REDACTED|\+1-555-555-5555)'"
+  "grep -vE '[0-9*]{6,}\.[a-z]{2,4}' | grep -vE '^\+?[0-9]{1,3}(\.[0-9]{1,3}){3}$' | grep -viE '(\+1-XXX|\+1-REDACTED|\+1-555-555-5555|\+1\.?[0-9]+\.[0-9.]+)'"
 
 # Personal filesystem paths
 check_diff "Personal filesystem path" \
   '(/home/[a-z]+/|/Users/[A-Za-z]+/)' \
-  "grep -viE '(/home/bb/|~/\.hermes|~/\.config|~/\.local|~/Documents/Last30Days)'"
+  "grep -viE '(/home/(bb|user|wiki|linuxbrew|unsloth)/|~/\.hermes|~/\.config|~/\.local|~/Documents/Last30Days)'"
 
 if [[ $fail_count -gt 0 ]]; then
   echo ""

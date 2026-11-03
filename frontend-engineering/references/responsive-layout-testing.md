@@ -631,7 +631,7 @@ import { LoginPage } from '../pages/LoginPage';
 test('shows error on invalid credentials', async ({ page }) => {
   const loginPage = new LoginPage(page);
   await loginPage.goto();
-  await loginPage.login('bad@example.com', 'wrong');
+  await loginPage.login('bad@email.com', 'wrong');
 
   await expect(loginPage.getErrorMessage()).toContain('Invalid credentials');
 });

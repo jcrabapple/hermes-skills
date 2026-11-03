@@ -134,6 +134,20 @@ check("clean IP + DMV username only -> approve",
 check("clean IP + generic text -> escalate",
       acct(invite_request=GENERIC), "escalate", "no DMV area")
 
+# --- Datacenter layer -------------------------------------------------------
+RILEY_TEXT = "I am a developer interested in tech discussions and open source communities."
+DATACENTER_IP = "67.227.40.208"
+check("confirmed datacenter + generic non-DMV invite -> reject",
+      acct(username="riley4855", invite_request=GENERIC, ip=DATACENTER_IP),
+      "reject", "datacenter")
+check("same datacenter IP + DMV text -> approve",
+      acct(invite_request=DMV_TEXT, ip=DATACENTER_IP), "approve", "DMV area")
+check("datacenter IP in ips[] history rather than ip -> reject",
+      acct(ip="", ips=[{"ip": DATACENTER_IP, "used_at": "2026-10-28T00:00:00Z"}],
+           invite_request=GENERIC), "reject", "datacenter")
+check("repeated generic developer template on clean IP -> reject",
+      acct(invite_request=RILEY_TEXT), "reject", "spam indicator")
+
 check("clean IP + legitimate mail domain not flagged",
       acct(email=mail("real.person", "gmail.com"), invite_request=DMV_TEXT), "approve")
 
@@ -149,4 +163,4 @@ if FAILED:
     for f in FAILED:
         print("  -", f)
     sys.exit(1)
-print(f"all {18 - len(FAILED)} classifier tests passed")
+print(f"all {22 - len(FAILED)} classifier tests passed")

@@ -8,7 +8,7 @@ echo
 
 # Check SearXNG
 echo "Testing SearXNG connection..."
-if curl -s "https://searxng.example.com/search?q=test&format=json" | python3 -c "import sys,json; d=json.load(sys.stdin); exit(0 if len(d.get('results', [])) > 0 else 1)" 2>/dev/null; then
+if curl -s "https://your-instance.example/search?q=test&format=json" | python3 -c "import sys,json; d=json.load(sys.stdin); exit(0 if len(d.get('results', [])) > 0 else 1)" 2>/dev/null; then
     echo "✓ SearXNG is accessible"
 else
     echo "✗ SearXNG connection failed"
@@ -51,11 +51,11 @@ echo
 
 # Check Obsidian Research folder
 echo "Checking Obsidian Research folder..."
-if [ -d "$HOME/Documents/Research" ]; then
+if [ -d "~Documents/Obsidian Vault/Research" ]; then
     echo "✓ Research folder exists"
 else
     echo "Creating Research folder..."
-    mkdir -p "$HOME/Documents/Research"
+    mkdir -p "~Documents/Obsidian Vault/Research"
     echo "✓ Research folder created"
 fi
 echo

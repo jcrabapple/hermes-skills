@@ -133,7 +133,12 @@ done
 
 ### 8. Test Individual Cron Jobs
 ```bash
-# Run a specific job to see current status
+# Run a specific job to see current status.
+# WARNING: `hermes cron run` executes the job SYNCHRONOUSLY in the foreground —
+# it blocks until the whole agent run finishes. Call it from a background
+# terminal with notify; a foreground timeout while it runs registers a run in
+# `unknown` state ("owner exited before a durable terminal state"), so one
+# invocation can show as two runs. Verify with `hermes cron runs <job_id>`.
 hermes cron run <job_id>
 
 # Check the output
@@ -335,7 +340,7 @@ Despite being "non-retryable," the cron scheduler's ticker (~60s interval) re-tr
    ```python
    python3 - <<'EOF'
    import json
-   path = "~/.hermes/cron/jobs.json"
+   path = "~.hermes/cron/jobs.json"
    with open(path) as f: data = json.load(f)
    job = next(j for j in data["jobs"] if j["id"] == "JOB_ID")
    job["model"] = "mistralai/mistral-small-3.2-24b-instruct"
@@ -444,7 +449,7 @@ The `cronjob` tool sometimes fails with validation errors like `'<=' not support
 #!/usr/bin/env python3
 import json
 
-with open("~/.hermes/cron/jobs.json") as f:
+with open("~.hermes/cron/jobs.json") as f:
     jobs = json.load(f)
 
 new_job = {
@@ -562,6 +567,91 @@ Timeout-only keyed entries (no `base_url`) return `None` from the provider norma
 
 **KILLING A HUNG RUN:** There is no per-run kill command. The scheduler runs in the gateway process, so `systemctl --user restart hermes-gateway` is the only way — schedule it delayed (`systemd-run --user --on-active=120 ...`) if you're replying through that same gateway, or your response dies with it.
 
+### 22. Provider-Pin Credit Exhaustion (HTTP 402)
+
+**SYMPTOM:** A cron job fails with `HTTP 402: Insufficient available credits for this inference request`. The error text says "top up or wait for the limit to reset", but if the pinned provider is a retired/depleted account (e.g. Nous), topping up is wrong — the job must be RE-PINNED.
+
+**DIAGNOSIS:** Read the job's `model` and `provider` fields from `~/.hermes/cron/jobs.json` — the 402 names the PINNED provider's account, not the provider the job's prompt assumes. Also run a census across all active jobs for the same dead provider so one depletion doesn't fail jobs one by one:
+
+```python
+import json
+jobs = json.load(open('~.hermes/cron/jobs.json'))['jobs']
+for j in jobs:
+    if j.get('enabled') and (j.get('provider') or '').lower() == 'nous':
+        print(j['id'], j.get('name'), j.get('model'))
+```
+
+**FIX:** `hermes cron edit <job_id> --model <openrouter/model> --provider openrouter` (the CLI edit subcommand DOES set model/provider — verified; the `cronjob` TOOL does not, see the model-drift section above). Check the model ID exists on OpenRouter before editing (`GET /api/v1/models`). Verify by re-reading jobs.json, then `hermes cron run` (background) to confirm the new lane.
+
+### 23. Simultaneous-Fire SQLite Lock Contention Between External Workers
+
+**SYMPTOM:** Several jobs scheduled on the same minute all fail at once with "worker exited before ownership acknowledgement (exit 1)" and stderr shows `sqlite3.OperationalError: database is locked` (or RuntimeWarning junk wrapping it). The jobs' scripts never run — the failure is in the handshake, not the job.
+
+**ROOT CAUSE:** With no `cron.max_parallel_jobs` cap (default unbounded), the gateway spawns one isolated external-worker process per due job via `systemd-run`, all in the same second. Each worker's first action is claiming its slot in `~/.hermes/cron/executions.db`, and every connection open runs schema DDL (`CREATE TABLE IF NOT EXISTS`, `ALTER TABLE` migration probes, `CREATE INDEX`). Even in WAL mode, DDL needs an exclusive file lock; the in-process lock in `executions.py` is a `threading.RLock()` and serializes nothing across processes. Workers blow past the 5s busy_timeout during schema init and die before writing their ack files.
+
+**STAGGERING WORKFLOW:**
+- Use `hermes cron edit <job_id> --schedule "<expr>"` to stagger — the CLI edit subcommand persists schedule changes reliably (it also sets model/provider, unlike the `cronjob` tool).
+- First build a collision census: parse `~/.hermes/cron/jobs.json`, expand each enabled job's minute field (handle `*`, `*/N`, and comma lists), and bucket by minute. Stagger the OFFENDERS, not the whole fleet.
+- Prefer moving the heavy/one-shot job (e.g. a nightly backup) to an unused minute over re-timing many interval jobs.
+- **Keep a job on its shared minute if a downstream job consumes its output on a fixed offset** (e.g. a data-refresh at :00/:30 feeding a publisher at :05/:35) — staggering that pair breaks the pipeline. Instead stagger the *unrelated* jobs sharing those minutes, and rely on `max_parallel_jobs` as the backstop for the pair you must leave aligned.
+
+**CLEANUP:** A worker killed during handshake leaves its receipt stuck in `status='claimed'` forever (the wedged-owner recovery only fires when `progress_at` goes stale, and the stale bound is derived from a live process). Direct-write the row:
+```python
+import sqlite3
+conn = sqlite3.connect('~.hermes/cron/executions.db')
+cur = conn.execute("""UPDATE executions SET status='failed',
+    error='worker exited before ownership acknowledgement',
+    finished_at=datetime.now().astimezone().isoformat()
+    WHERE id=? AND status='claimed'""", (exec_id,))
+conn.commit(); print('rows:', cur.rowcount)
+```
+Find stuck rows with `SELECT id, job_id, status, claimed_at FROM executions WHERE status IN ('claimed','running')`.
+
+**Preserve interval cadence with an offset range, not a single minute.** When restaggering a frequent interval job (`*/N`), do NOT re-pin it to one static minute (e.g. `7 * * * *`) — that silently demotes a 10-minute watchdog to hourly. Use an offset range instead: `2-59/10 * * * *` fires at :02, :12, :22, ... keeping the N-minute cadence while clearing the crowded :00/:30 minute-0 cluster. Verify the edit recomputed `next_run_at` to the next offset slot, then fire `hermes cron run <id>` once (fine synchronously for a fast `no_agent` script) and confirm the next SCHEDULED tick completes in executions.db — a manual run proves wiring, not the cadence.
+
+**Check sibling victims before expanding the fix.** After a collision, query executions.db for every job claimed in the failure window; siblings that failed on the same lock often recover on their own next tick. Report those as 'failed once, next run at <time>, likely self-recovered' instead of restaggering the whole fleet — restagger a sibling only when its next run confirms the failure repeats.
+
+**Minute-0 is the crowded minute.** `*/10` and `*/30` jobs also fire at :00, so the census must expand `*/N` (not just count bare minutes). Real case 2026-10-22: `0 * * * *` Mastodon Report Monitor collided with `*/30` Spend Refresh and `*/10` Plex watchdog at 11:00; the 11:00 run died, the 10:00 run (same collision) survived. Failures are intermittent, so one clean run proves nothing. Fix: pick a minute with zero hits in the census (`hermes cron edit <id> --schedule "7 * * * *"`), then confirm via `executions.db` (`claimed_at` on the new minute, status `completed`) after the run fires.
+
+**DIAGNOSIS:** Cross-check the failure window in `journalctl --since ... --until ...` — simultaneous `Started hermes-worker-cron-<job>-exec-*.scope` units for multiple jobs at the same timestamp is the signature. Don't chase the job's own script; it never started.
+
+## Script jobs that call an LLM API directly — model-behavior drift
+
+A pre-run script that POSTs to OpenRouter (or any provider) itself is NOT covered
+by per-job model pinning or the drift guard — it embeds the model ID in its own
+payload, and a NON-FROZEN model ID (no snapshot suffix, no `:Provider` pin) can
+change behavior upstream without any local change. Failure signatures:
+
+- `content: null` (reasoning-only response) -> bare `json.loads(None)` ->
+  `TypeError: the JSON object must be str, bytes or bytearray, not NoneType`.
+  One unguarded `json.loads(content)` can kill an ENTIRE batch loop, so the job
+  reports "N items errored" while every per-item repro attempt passes.
+- Regression to reasoning-default behavior: completion tokens balloon and the
+  visible content is truncated to empty at a fixed `max_tokens`.
+
+Debug it as model drift, not code: reproduce the EXACT production payload shape
+(chunk size, system prompt, `response_format`) against the live API. Small
+toy payloads passing while production fails is the signature of a
+budget/behavior change, not a code bug.
+
+Hardening rules for any script-side LLM call:
+
+1. **Never call `json.loads(content)` unguarded** — check `content is None`
+   first and treat it as a skip-and-retry-next-run, not a crash.
+2. **Disable reasoning for forced-JSON classification tasks** —
+   `"reasoning": {"enabled": false}` in the payload. Binary verdicts with a
+   `response_format` gain nothing from chain-of-thought, and this both
+   guarantees a content block and cuts completion tokens ~15x.
+3. **Isolate failures per batch/chunk** — wrap each chunk in try/except and
+   keep going; one bad chunk must not void every other verdict in the pass.
+   Surface per-chunk errors in the job's summary line so the next session sees
+   them without re-reading logs.
+4. **Suspect the model first when the code did not change and the failure is
+   intermittent or new** — check whether the model ID is frozen (snapshot
+   suffix) before blaming the script; a `:Provider` or dated-snapshot pin
+   freezes behavior at the cost of missing upstream fixes.
+
 ## Extended Reference
 
 Load `references/extended-reference.md` for advanced diagnostics, long worked examples, and historical failure patterns.
+Load `references/false-failures-and-worker-oom.md` for the fire-fence false-failure pattern (jobs stamped "Interrupted by shutdown" after delivering fine) and the worker-scope OOM / chunked-export pattern.

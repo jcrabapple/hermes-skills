@@ -86,6 +86,21 @@ All four can be driven from PR review tasks. Claude Code has `--from-pr N`, Open
 - **Use `--bare` or `--strict-mcp-config`** in CI / scripted contexts to skip plugin and hook discovery
 - **Set a timeout ≥ 120s** for the surrounding `terminal()` call — agent responses with multiple tool calls can take 60-120+ seconds
 
+## Orchestrator + coder pattern (Opus plans, Sonnet codes via Claude Code)
+
+Proven on a multi-hour Svelte/TS build. Use when Jason wants Opus as planner/orchestrator and Sonnet (or another Claude) as the coder.
+
+1. **Auth on this machine:** `~/.hermes/.env` `ANTHROPIC_API_KEY` is empty; the working credential is `ANTHROPIC_TOKEN` (an `sk-ant-oat...` subscription OAuth token). Plain `claude -p` fails with "OAuth session expired". Pass it as `CLAUDE_CODE_OAUTH_TOKEN` and `unset ANTHROPIC_API_KEY`. Read it inside the runner script at runtime; never echo it or put it in a prompt.
+2. **Model id:** `--model claude-sonnet-5-5` works even though Claude Code logs `[claude-code:unrecognized_model]` to stderr. Confirm via the stream-json `system` init line (`model` field) or `modelUsage` keys in the result, not the warning.
+3. **Launch detached:** `systemd-run --user --unit=<name> --collect --setenv=HOME=$HOME /bin/bash runner.sh <task> <prompt-file>`. Tracked background terminal procs get SIGTERM'd at turn end; systemd units survive. Runner flags: `-p "$(cat prompt)" --model ... --effort high --permission-mode bypassPermissions --max-turns 400 --output-format stream-json --verbose > logs/<task>.jsonl 2> logs/<task>.err; echo $? > logs/<task>.exit`.
+4. **Guardrails via repo `CLAUDE.md`** (writing it needs Jason's approval; the protected-file prompt can time out, so ask with clarify): never read/print secrets, never restart the production service or tunnel, test on a separate port, stop test sessions, no commits/branch changes, verification commands required in the final report.
+5. **Spec file the coder reads** (`docs/PHASE1.md` style): concrete contracts, file layout, dependency allowlist, acceptance commands. Capture real payloads from the live system into a gitignored `dev/fixtures/` first; tell the coder those shapes are authoritative. This removed guesswork on wire types.
+6. **Parallelize by disjoint directories** (e.g. gateway/ vs web/) and say so explicitly in each prompt ("another coder is changing X, don't touch it"). Sequential tasks that share files run one at a time.
+7. **Monitor** with a small status script parsing the stream-json (tool_use names + last text + `result` subtype/cost/turns). Poll with `sleep N` in foreground terminal calls kept under the 420 s terminal timeout (use ~360 s).
+8. **Review before commit, every task:** re-run check/test/build yourself, run the e2e suite on your own throwaway port (background terminal process, kill after), grep for secrets/home paths in new files, read the diff of security-sensitive code (static file serving, CSP, auth), verify claims the coder made about docs being wrong. The orchestrator commits, one commit per task, naming the coder model.
+9. **Cost reference:** foundation task (~8.5k lines incl. tests, 97 turns) was about $5 and 25 minutes on Sonnet 5.5.
+10. **Subscription spend cap:** the `ANTHROPIC_TOKEN` subscription can hit "You've hit your monthly spend limit ... session limit resets <time>". The run exits 1 after a few turns with `is_error: true` and the limit text as its last message; the stream-json `result` subtype still says `success`, so check `is_error` and the last text. Don't switch the coder to another provider (e.g. OpenRouter) on your own. Ask Jason whether to wait for the reset, raise the limit, or use another route. Check `git status` first, since an aborted run may leave partial edits.
+
 ## Per-CLI critical pitfalls
 
 These show up often enough to call out at the umbrella level; full details in each reference.

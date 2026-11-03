@@ -32,4 +32,4 @@ The trade-off: the original gives you a browsable dashboard. This skill gives yo
 
 ## Origin
 
-Born from the user asking "What do you think about this?" about the original repo, then saying "We could fork it, improve it, and run our own version." Decision was to skip the fork and write clean from scratch — the reusable parts (noise filtering, search strategies) were small enough that porting was faster than maintaining a fork relationship.
+Born from Jason asking "What do you think about this?" about the original repo, then saying "We could fork it, improve it, and run our own version." Decision was to skip the fork and write clean from scratch — the reusable parts (noise filtering, search strategies) were small enough that porting was faster than maintaining a fork relationship.

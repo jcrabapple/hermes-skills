@@ -43,7 +43,7 @@ Agent Reach (`Panniantong/Agent-Reach`) is an open-source CLI and routing framew
    Verify status with `opencli doctor`.
 
 5. **PYTHONPATH Environment Leakage Trap**:
-   In Hermes Agent subagent/terminal tool sessions, `PYTHONPATH` is set to the main gateway virtualenv (`~/.hermes/hermes-agent/venv/...`). This pollutes global `pipx` tools like `mcp-server-linkedin` or `blessed`/`wcwidth` dependencies, causing `ImportError: cannot import name 'TextSizing' from 'wcwidth'`.
+   In Hermes Agent subagent/terminal tool sessions, `PYTHONPATH` is set to the main gateway virtualenv (`~.hermes/hermes-agent/venv/...`). This pollutes global `pipx` tools like `mcp-server-linkedin` or `blessed`/`wcwidth` dependencies, causing `ImportError: cannot import name 'TextSizing' from 'wcwidth'`.
    Workaround: Prefix commands with `PYTHONPATH=`:
    ```bash
    HOME=/var/home/jason PYTHONPATH= mcp-server-linkedin --help

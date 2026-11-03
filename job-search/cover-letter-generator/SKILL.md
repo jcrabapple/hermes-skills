@@ -1,6 +1,13 @@
 ---
-name: Cover Letter Generator
+name: cover-letter-generator
 description: Create personalized, compelling cover letters from resume and job description
+version: 1.0.0
+author: Hermes Agent
+license: MIT
+metadata:
+  hermes:
+    tags: [resume, cover-letter, job-application, writing]
+    related_skills: [tailored-resume-generator, job-description-analyzer]
 ---
 
 # Cover Letter Generator

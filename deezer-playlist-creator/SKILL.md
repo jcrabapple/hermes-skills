@@ -9,6 +9,7 @@ description: >-
 related_skills:
   - deezer
   - lastfm
+  - music-scene-curation
   - infisical-secrets
   - soundiiz
   - new-music-digest
@@ -155,7 +156,65 @@ python3.14 scripts/deezer_create_playlist.py --input /tmp/playlist.json
 
 See `infisical-secrets` skill for the full auth helpers reference.
 
-### Input format
+## Resolving Seed Artists (verify before you curate)
+
+Deezer `GET /search/artist?q=X` returns stale near-empty duplicate stubs ahead of the real artist — same name, but `nb_fan` in the single digits and 1-3 albums. Never take the first hit. Pick the candidate with the largest `nb_fan`, then confirm it before building on it: `GET /artist/{id}` (expect `nb_fan` in the hundreds minimum for any act with a real discography) plus `GET /artist/{id}/top?limit=5` (expect titles that are actually that band's). A wrong ID discovered after playlist creation costs a repair pass; checking every selected artist's catalog takes one batched loop before any curation happens.
+
+## Curation Order
+
+When building from a related-artists pool, keep seeds at 3 top tracks and each added band at 2, then interleave round-robin by artist (per-artist lists cycled position by position) instead of grouping tracks by band. Blocked runs of one artist make a discovery playlist skip-prone; alternating artists keeps the seeds spread through the runtime. Save the curated track JSON (title, artist, cover URL, track link, duration) to disk before creating the playlist — companion deliverables (share pages, trackers) render from that file instead of re-querying the API, and Deezer track links from the build are the stable source for any follow-up page. Filter the pool against the user's stated sound before selecting — related-artist graphs and Last.fm similarity both drag in adjacent-genre acts (metalcore into an alt-rock brief, etc.) that rank highly but miss the vibe; drop them explicitly rather than including on similarity score alone.
+
+## Fast Path: Build From Verified Track IDs
+
+When you already know each track's Deezer ID (resolved from the artist's own discography), skip fuzzy search entirely and push IDs straight into the playlist. This is the reliable path for scene/genre builds where wrong-artist matches are the dominant risk.
+
+```python
+from deezer_python_gql import DeezerGQLClient
+
+async def build(arl, title, description, track_ids):
+    client = DeezerGQLClient(arl=arl)
+    try:
+        res = await client.create_playlist(
+            title=title, description=description,
+            is_private=False, is_collaborative=False,
+        )
+        pid = res.playlist.id
+        for i in range(0, len(track_ids), 50):
+            await client.add_tracks_to_playlist(pid, track_ids[i:i + 50])
+        return pid
+    finally:
+        await client.close()
+```
+
+- `create_playlist` returns `res.playlist.id`; `add_tracks_to_playlist` takes a list of **string** IDs and batches at 50.
+- `remove_tracks_from_playlist(playlist_id, track_ids)` and `delete_playlist(playlist_id)` exist for cleanup.
+- `get_user_playlists(first=50)` returns a `GetUserPlaylistsMe` object — access `result.playlists.edges`; each `node` has `id`, `title`, `estimated_tracks_count`. Use it to confirm no duplicate playlists were left behind.
+- Removal + re-add **appends at the end**, so order is lost. If ordering matters, build a fresh playlist and `delete_playlist` the draft.
+
+Resolving track IDs without the fuzzy path:
+
+```python
+albums = GET /artist/{id}/albums?limit=200
+for album in albums:
+    tracks = GET /album/{album_id}/tracks?limit=100   # each track has .artist.name
+```
+
+Keep a track only when `track.artist.name` matches the intended artist exactly. Verify the final list with `GET /track/{id}` (check `artist.name` and `album.title`).
+
+## Choosing the Canonical Recording
+
+One song often has many Deezer track IDs: studio album, deluxe, single, compilation, demo-tape album, soundtrack, remix EP. All are "the song" but they carry different album metadata.
+
+Selection order that produces the canonical studio cut:
+1. Primary artist must match exactly (reject feature-credit rows).
+2. Reject titles/albums containing live, remix, acoustic, instrumental, radio edit, cover, demo, reprise.
+3. Reject albums that are compilations or repackages: `best of`, `live sessions`, `favorites`, `rarities`, `perspective`, `anthology`, `greatest hits`, `collection`, `moth tapes`, `soundtrack`, `deluxe`, `remaster`, plus foreign-language "collection" words (historier, komplett, samling).
+4. Prefer `record_type == "album"`, then compilation, then ep, then single.
+5. Among survivors, group by **duration** and keep the modal duration (the same recording re-released). Then take the highest Deezer `rank` in that group — the widely-streamed copy is the canonical one.
+
+Gotcha: some Deezer album rows carry a bogus release year (a Maria Mena album dated 1979 for a 2004 record). Never trust `release_date` for recency ordering. Cross-check the same song's other album rows and pick the row with sane metadata plus the highest rank.
+
+## Input format
 
 ```json
 {
@@ -193,6 +252,31 @@ See `infisical-secrets` skill for the full auth helpers reference.
 - Extracts artist via `contributors.edges[].node.name` (not a flat `artists` array)
 - Sorts all candidates by score, takes the highest
 - Score < 0.5 → track is skipped and reported in `missed_tracks`
+
+### Jev match verification (Sep 2026)
+
+After the fuzzy prefilter, the top viable candidates (score >= 0.5, max 6) go
+through `jev_pick_match()` — a typed choice question to Jev: which candidate is
+the intended recording, with a NONE option. Rules baked in: intended artist
+must be the PRIMARY artist (kills the feature-credit trap), prefer the original
+version when the request doesn't specify Live/Remix/Acoustic, refuse covers and
+karaoke.
+
+- Jev pick (prob >= 0.6) → that track, `match_method: jev`.
+- Jev NONE (prob >= 0.6) → the track becomes a MISS (`missed_tracks`) instead
+  of a wrong entry. This is the intended outcome for wrong-artist fuzzy hits.
+- Ambiguous (< 0.6) or any Jev error → fallback to the fuzzy argmax (old
+  behavior). The gate never breaks playlist creation.
+- Kill switch: `JEV_DEEZER_RANK=off`. Tunables: `JEV_DEEZER_RANK_MIN_PROB`
+  (0.6), `JEV_DEEZER_RANK_TIMEOUT_S` (10). Log:
+  `~/.hermes/jev/deezer-match.jsonl` (query, action jev-pick/jev-miss/fallback,
+  fuzzy_best for A/B).
+- Cost: one Jev call per matched-track attempt (~250ms, ~$0.0005) — a 50-track
+  playlist adds ~15s total.
+- Verified A/B on the documented false matches (2026-09-18): "Paradise" /
+  Amira Elfeky and "WHERE TO FIND ME" / Novelists — old code picked I Prevail
+  (0.79) and Bilmuri (0.77); Jev refused both at NONE 1.0. Correct matches
+  (Get Lucky, Echoes) unaffected.
 
 ## Full Workflow Examples
 
@@ -252,26 +336,34 @@ When the user asks for a playlist, follow this order:
 3. **Would scrobble data improve similarity?** (established artists, niche genres, pre-2020 acts) → Supplement Tier 1 with Last.fm `artist.getsimilar`
 4. **Does it need algorithmic smarts?** (track-based mixes, personal recommendations, flow) → Use Tier 2
 5. **Is it subjective or requires human cultural knowledge?** (vibes, deep cuts, "best of" lists, festival lineups) → Use Tier 3 (web search)
+6. **Playlist created → build the companion here.now share page.** Standing expectation for Jason (since Oct 2026): every playlist comes with a shareable static page for people who don't use Deezer. Follow 'Companion here.now share page' below; don't wait to be asked.
 
 Never use web search when the public API has a direct endpoint for the query. Never use the GQL API for simple searches the public API handles faster.
 
 ## Pitfalls
 
 - **ARL expires ~3 months**. If auth fails, re-extract from browser and update Infisical
+- **Music Assistant keeps its own stale ARL copy** — MA reads `providers.deezer.values.arl_token` from `~/music-assistant/data/settings.json` at startup and never refreshes it. When the Infisical ARL is rotated (or auth mysteriously fails everywhere), update BOTH: Infisical env dev AND MA's settings.json. MA may flush in-memory settings over an edit if it's running — stop the service, edit the file, start it, then confirm `Loaded music provider Deezer` in the journal with no auth error.
 - **Null nodes in search edges** — Some GQL track search results contain `edge.node = None`. The script skips these silently, but if all edges for a query are null the track is reported as missed. This is a Deezer API quirk, not a script bug.
-- **0.5 scoring threshold is generous** — It catches nearly everything (103/103 in testing) but produces false matches on ambiguous track names. Example failures: Amira Elfeky's "Paradise" → I Prevail (0.79), Novelists' "WHERE TO FIND ME" → Bilmuri (0.77). These all scored well above 0.5 but got the wrong artist. Raise the threshold near line 117 in `deezer_create_playlist.py` if you prefer fewer false matches at the cost of more misses.
+- **0.5 scoring threshold is generous** — It catches nearly everything (103/103 in testing) but produces false matches on ambiguous track names. Example failures: Amira Elfeky's "Paradise" → I Prevail (0.79), Novelists' "WHERE TO FIND ME" → Bilmuri (0.77). These all scored well above 0.5 but got the wrong artist. **Mitigated by Jev match verification (see Match scoring details): those two cases are now refused as misses.** If a false match still slips through, report it — the fix is usually a Jev rule refinement, not a threshold change. With `JEV_DEEZER_RANK=off`, raise the threshold near line 117 in `deezer_create_playlist.py` for precision at the cost of misses.
 - **Feature credits in top tracks** — `/artist/{id}/top` includes tracks where the artist is only a *feature* (e.g. "1x1 (feat. Nova Twins)", "Fuckboi (feat. Conquer Divide)"). The script can match these to the male-fronted primary artist's version (BMTH, Electric Callboy, Enter Shikari, League Of Legends, Justin Bieber). This is the #1 trap when curating female-fronted playlists: always verify attributions via `GET /playlist/{id}/tracks` after creation and repair (remove wrong IDs, add proper ones from the intended artist's top list, skipping feature tracks).
 - **`get_track_mix` has a different response shape than `search`** — Returns `mix.tracks[i].track` (flat list of `{track: ...}` objects), not `mix.tracks.edges[i].node`. Iterate with `for item in mix.tracks: node = item.track`. Also takes 3 required args: `track_ids` (list), `limit` (int), and `start_with_input_track` (bool).
 - **`search` returns `results.tracks.edges[].node`** — Not `tracks.edges` directly. Access via `results.results.tracks.edges`.
 - **Search errors in stderr** — The GQL API logs non-critical errors (album not found, playlist owner access denied) but search still returns results. Ignore the noise; check for actual data, not error messages.
 - **`contributors` not `artists`** — Track nodes use `contributors.edges[].node.name`, not a flat `artists` array
 - **`create_playlist` returns `{playlist: {id}}`** — Need `result.playlist.id`, not `result.id`
-- **Requires python3.14** — The script uses asyncio features from Python 3.14
+- **Requires python3.14 with deezer_python_gql on the interpreter** — bare `python3.14` may lack the module (user-site packages are not always resolved). Find an interpreter that has it before running: `for py in ~/.hermes/venvs/*/bin/python; do "$py" -c "import deezer_python_gql" && echo "$py"; done`, then invoke that absolute path (with `env -u PYTHONPATH`, which otherwise poisons venv imports). Only pip-install into a fresh venv if none exists
+- **The script's async parts need Python 3.14**
 - **Rate limiting** — 0.2s delay between searches. Large playlists (50+ tracks) take a few minutes.
 - **Public API limit is 50 req/5s** — Add delays in bulk artist/track fetching loops
 - **Some tracks won't match** — ~5-10% miss rate is normal. Less common tracks, regional releases, or tracks with special characters in the title are the usual culprits. The script reports misses so the user can manually add them.
 - **Genre IDs are Deezer-specific** — Use the list above; don't guess
 - **`/radio/top` is unreliable** — Use `/radio/genres` + `/radio/lists` instead
+- **Cron wrappers must invoke a pinned venv by ABSOLUTE path** — bare `python3.14` in a cron `.sh` runs under the gateway's scrubbed env, where user-site resolution silently fails: the script's early steps work, then the lazy `deezer_python_gql` import raises "No module named" at playlist creation. Pattern: `VENV_PY="$HOME/.hermes/venvs/<name>/bin/python"` created with `/usr/bin/python3.14 -m venv` + `pip install deezer-python-gql requests`, then `eval "$(infisical-login)"` (cron has no Infisical session) and `exec infisical run --projectId <id> --env dev -- "$VENV_PY" script.py`. Verify the fix through the EXACT cron path — infisical run + venv python + a bare import of the client — before trusting the job; re-running the full script just to verify duplicates the playlist.
+
+## Companion here.now share page
+
+Standing deliverable for every Deezer playlist for Jason, three parts, all done without being asked: (1) the playlist on Deezer, (2) a shareable here.now page for the playlist for people who don't use Deezer, (3) a card for the new page on the directory site at playlists.snakepit.us. Load the `here-now` and `modern-web-guidance` skills, then follow [references/here-now-companion-page.md](references/here-now-companion-page.md) — it holds the full data recipe (one `GET /playlist/{id}` call feeds everything), the four required page elements (real cover mosaic artwork, artist/track names grouped by artist, playlist CTA, 30-second-free-preview note for non-subscribers), performance/design conventions, the lint → publish → live-verify pipeline, and known traps (stub duplicate artist profiles, `@`-in-name slug breakage, duplicate section ids from two-pass regex). The reference also documents the directory card update (hub slug `mantra-mirage-e6vq`, title 'Jason's Playlist Directory', cards link the new page + Deezer playlist, stats line recount).
 
 ## Fixing False Matches After Creation
 
@@ -284,7 +376,7 @@ The 0.5 threshold can drop in wrong-artist tracks (e.g. Midfield's "Echoes" → 
    Note: some collab singles are credited to a different artist on Deezer than expected (e.g. Thief Club's "Taking Time (feat. Hit The Lights)" is credited to FREE FRIENDS) — that's the right song, keep it.
 2. **Remove wrong tracks** — `remove_tracks_from_playlist(playlist_id=pid, track_ids=[...])` (method exists on DeezerGQLClient)
 3. **Add correct tracks by ID** — `add_tracks_to_playlist(playlist_id=pid, track_ids=[...])` with IDs from the public API search
-4. **Verify** — `GET /playlist/{id}/tracks` via public API and eyeball artist attributions
+4. **Verify** — `GET /playlist/{id}/tracks` via public API. As of Oct 2026 this endpoint returns minimal objects (`id`, `title` only, no `artists`/`contributors`), so fetch each track via `GET /track/{id}` and check `contributors` there
 
 Corrected tracks append at the end of the playlist rather than staying in position.
 
@@ -300,3 +392,4 @@ Corrected tracks append at the end of the playlist rather than staying in positi
 | Playlist created but empty | `add_tracks_to_playlist` may have failed silently; check stderr |
 | Rerunning the script creates DUPLICATES | `deezer_create_playlist.py` always creates a fresh playlist with no dedup. Every run = one new playlist, even with identical input. Never rerun it just to re-read output (e.g. to get the URL) — that duplicates the playlist. Get the URL from the first run's JSON, or list playlists via GQL `get_user_playlists()` — in current deezer-python-gql it returns a `GetUserPlaylistsMe` OBJECT, not a tuple: access edges via `result.playlists.edges` (node fields: `id`, `title`, `estimated_tracks_count`) and delete extras with `delete_playlist(playlist_id=...)` |
 | Tracks matching wrong artists (high recall, low precision) | Raise the score threshold near line 117 in the script; 0.5 is tuned for recall, 0.8+ for precision |
+

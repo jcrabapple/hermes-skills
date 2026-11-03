@@ -20,14 +20,14 @@ GH_USER=""
 GH_AUTH_METHOD="none...
 # Find gh: PATH first, then common non-PATH linuxbrew install locations.
 # On immutable distros (Aurora / Silverblue / Kinoite), linuxbrew is
-# commonly installed under $(brew --prefix)/ but its bin
+# commonly installed under /var/home/linuxbrew/.linuxbrew/ but its bin
 # directory may not be in the user's PATH. The linuxbrew `gh` reads
 # the system keyring for auth, so calling it directly works just as
 # well as a PATH-discovered one.
 for _gh_candidate in \
     "$(command -v gh 2>/dev/null)" \
-    "$(ls -d $(brew --prefix)/Cellar/gh/*/bin/gh 2>/dev/null | head -1)" \
-    "$(ls -d $(brew --prefix)/Cellar/gh/*/bin/gh 2>/dev/null | head -1)" \
+    "$(ls -d /var/home/linuxbrew/.linuxbrew/Cellar/gh/*/bin/gh 2>/dev/null | head -1)" \
+    "$(ls -d /home/linuxbrew/.linuxbrew/Cellar/gh/*/bin/gh 2>/dev/null | head -1)" \
     "$(ls -d /opt/homebrew/Cellar/gh/*/bin/gh 2>/dev/null | head -1)"; do
     if [ -x "$_gh_candidate" ]; then
         GH_BIN="$_gh_candidate"

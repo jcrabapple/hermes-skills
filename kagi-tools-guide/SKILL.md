@@ -1,6 +1,6 @@
 ---
 name: kagi-tools-guide
-description: "Guide for using the kagi-tools Hermes plugin — which tool for what, auth requirements, fallback patterns, and known quirks."
+description: "Guide for using the kagi-tools Hermes plugin — which tool for what, auth requirements, fallback patterns, and known quirks. For fixing the web backend integration in tools/web_tools.py, see kagi-web-backend."
 version: 1.0
 ---
 

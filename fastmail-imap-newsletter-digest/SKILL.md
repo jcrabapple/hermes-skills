@@ -56,6 +56,18 @@ Most newsletter providers (Morning Brew, Tech Brew, etc.) send HTML-only emails.
 
 The script is fully self-contained. The cron job just runs the script and reports the result.
 
+## JOB REMOVED 2026-11-01: no schedule anymore
+
+Jason removed the `Daily Newsletter Digest` cron job (`911fc2631f63`, `0 16 * * *`) on 2026-11-01. Nothing runs this automatically now, and `agentmail_watchdog.py` no longer watches it (`WATCHED_JOBS` dropped to Vault Forward Sorter + AgentMail Sensitive Mail Expiry).
+
+What that means operationally:
+- Unread newsletters accumulate in the Fastmail `+Newsletter` folder. Only a run moves them to Trash, so the folder grows until someone runs the script.
+- Nothing emails the digest. Run it by hand when wanted: `~/.hermes/hermes-agent/venv/bin/python3 ~/.hermes/scripts/newsletter_digest.py` (add `--keep` to leave mail in place, `--dry-run` to render without sending or touching state).
+- The script still calls OpenRouter directly for story selection, so those tokens never appear in `hermes-spend`.
+- The job record is saved at `~/.hermes/cron/removed-daily-newsletter-digest.json` if it needs restoring (`hermes cron add` from that JSON, then re-add the name to `WATCHED_JOBS`).
+
+The rest of this skill still describes the script correctly, including the historical job sections below.
+
 ## The Self-Contained Script Pattern
 
 The newsletter digest uses a **self-contained Python script** rather than an LLM-driven pipeline. This is the right pattern when:
@@ -71,7 +83,7 @@ The script at `~/.hermes/scripts/newsletter_digest.py`:
 1. **Fetch** — IMAP connect to Fastmail `+Newsletter` folder, search `SINCE` yesterday
 2. **Extract** — HTML→text extraction with truncation at 2000 chars per newsletter
 3. **Summarize** — Call NanoGPT OpenAI-compatible API with Qwen 3.5 (`qwen/qwen3.5-397b-a17b-thinking`)
-4. **Send** — Deliver via AgentMail SDK (`your-agent@agentmail.to` → `your-email@example.com`)
+4. **Send** — Deliver via AgentMail SDK (`you@example.com` → `you@example.com`)
 
 ### Critical: Always Build the Newsletter Text Before the Prompt
 
@@ -87,7 +99,11 @@ prompt = f"""Summarize these...\n{nl_text}"""
 
 This avoids `NameError: name 'nl_text' is not defined` at runtime.
 
-## Cron Job: Newsletter Digest (Job 38029db0181a)
+## Current setup (2026-10-12): see references/rebuild-2026-10-12.md
+
+The job below is SUPERSEDED. Job 38029db0181a no longer exists. The current job is 911fc2631f63 (`0 16 * * *`, --no-agent, DeepSeek V4.1 Flash via OpenRouter, failures to Discord). The sections below that mention Qwen/NanoGPT describe the old pipeline and are kept only for history.
+
+## (Historical) Cron Job: Newsletter Digest (Job 38029db0181a)
 
 Runs daily at **4pm ET**. Schedule: `0 16 * * *`
 
@@ -196,6 +212,18 @@ This applies to any folder with spaces or special characters.
 
 [Existing reference — unchanged]
 
+## Post-send Fastmail cleanup (trash the digested newsletters)
+After the digest is sent and the seen-state is saved, the script moves ONLY the newsletters it covered to Fastmail's Trash. Design rules, in the script as `trash_newsletters`:
+
+- Fetch and delete must see the same mailbox: fetch by `m.uid("SEARCH", ...)`/`m.uid("FETCH", ...)` and record each message's UID plus the folder's UIDVALIDITY. UID-based fetch leaves `\Seen` flags untouched just like BODY.PEEK did.
+- Refuse to trash on mismatch: re-fetch the message's Message-ID header by UID and compare against the digested ID; skip anything that doesn't match, or if UIDVALIDITY changed. A position-indexed delete can trash the wrong message after mail arrives or is expunged between fetch and cleanup.
+- Move, never expunge: prefer `UID MOVE` to the Trash folder; fall back to `UID COPY` + `\Deleted` flag + `UID EXPUNGE` on that single UID for servers without MOVE. Trash is recoverable.
+- Find Trash by its `\\Trash` special-use flag in `m.list()` output (Fastmail), falling back to the name "Trash".
+- Only messages that went into that run: skipped mail (no body), mail past the per-run cap, and already-seen mail are never touched.
+- A cleanup failure must not look like a failed digest: the digest was already sent, so never resend. Print `ERROR:` to stdout (→ Discord failure-deliver) and exit 1.
+- `--keep` skips the cleanup, for testing the rest of the pipeline without touching mail.
+- Test the whole flow on throwaway messages appended to a scratch folder (`m.append`), including one with a deliberately corrupted Message-ID, then clean up the test mail and delete the folder. Never test the delete path against the real newsletters folder.
+
 ## Session Learnings
 
 ### May 7, 2026 — Model Switch from Gemini to NanoGPT
@@ -216,7 +244,7 @@ This applies to any folder with spaces or special characters.
 2. **Pre-run script + agent prompt both running the script = double execution** — never set both `script` field and a prompt that runs the same script
 3. **HTML extraction is critical** — many newsletters have useless plain-text fallbacks
 4. **API outages are silent** — with `deliver: local`, an API 503 means the user never knows the job failed
-5. **Check cron output dir** for verification: `cat ~/.hermes/cron/output/38029db0181a/<latest>.md`
+5. **Check the current job's output dir** for verification: `cat ~/.hermes/cron/output/<job_id>/<latest>.md` (job id lives in `~/.hermes/cron/jobs.json`; see references/rebuild-2026-10-12.md for the current one)
 4. **Model choice drift** — if you update the script to use a different model provider, also update this skill's "Specific Cron Job" section
 5. **`OPENAI_BASE_URL=` empty string in `.env`** — If `.env` has `OPENAI_BASE_URL=` with no value (empty string), the script reads that empty string instead of falling back to `https://nano-gpt.com/api/v1`. This causes `ValueError: unknown url type: '/chat/completions'` because the URL becomes just the path with no host. Python's `dict.get('KEY', default)` returns the empty string if the key exists — it does NOT use the default.
 
@@ -235,6 +263,6 @@ This applies to any folder with spaces or special characters.
    **Diagnosis:** `grep OPENAI_BASE_URL ~/.hermes/.env` — if the value is empty after the `=`, that's the bug.
 6. **Timeout on large newsletter batches** — 11+ newsletters can exceed a 60-second timeout because Qwen 3.5 thinking model processes each one. The script itself handles this fine (no timeout built in), but if running manually for testing, use `timeout 180` to give it enough runway.
 7. **Folder name quoting** — folders with spaces need IMAP syntax `m.select('"Folder Name"')`
-8. **Always check AgentMail outbox** to confirm email actually left the sender: `python3 ~/.hermes/skills/agentmail/agentmail/scripts/agentmail_helper.py list-messages your-agent@agentmail.to`
+8. **Always check AgentMail outbox** to confirm email actually left the sender: `python3 ~/.hermes/skills/agentmail/agentmail/scripts/agentmail_helper.py list-messages you@example.com`
 9. **Don't assume the user deleted emails** — if they say they didn't get today's digest but 15 digests are in Trash, they likely delete them after reading. Check the cron output dir first, then the AgentMail outbox, then Fastmail folders.
 10. **Newsletter body text built BEFORE the f-string** — construct the concatenated text as a separate variable, then interpolate it into the prompt template. Python f-strings are evaluated at definition time and can't reference variables defined inside them.

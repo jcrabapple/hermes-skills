@@ -714,7 +714,7 @@ populate.
 
 ### v1.4.1 (Jun 18 2026)
 - **pgs.sh deployment** — dashboard published to
-  `https://<your-pgs-user>.pgs.sh` via `publish_spend_dashboard.sh`.
+  `https://your-site.pgs.sh` via `publish_spend_dashboard.sh`.
   No-agent cron `428c4963a469` at `5,35 * * * *` (5 min after data
   refresh). Silent on success, rsync-based, zero token cost.
 - Updated "What ships" to include `publish_spend_dashboard.sh`.

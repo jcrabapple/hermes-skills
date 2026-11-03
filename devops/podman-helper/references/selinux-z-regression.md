@@ -49,13 +49,13 @@ Host: Aurora (Fedora Immutable), SELinux enforcing.
 
 Old image `docker.io/ollama/ollama:latest` had no issue with:
 ```
--v ~/projects/Promptly/data/ollama:/root/.ollama
+-v ~projects/Promptly/data/ollama:/root/.ollama
 ```
 
 After a pull brought a newer `:latest`, the same mount failed. The host
 directory was 777 and owned by the host user — the fix was adding `:Z`:
 ```
--v ~/projects/Promptly/data/ollama:/root/.ollama:Z
+-v ~projects/Promptly/data/ollama:/root/.ollama:Z
 ```
 
 Same pattern applies when moving from any tag to a newer build of the same tag.

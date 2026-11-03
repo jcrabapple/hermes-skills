@@ -41,6 +41,53 @@ With a saved API key, the site is permanent.
 
 You can also publish raw files without any HTML. Single files get a rich auto-viewer (images, PDF, video, audio). Multiple files get an auto-generated directory listing with folder navigation and an image gallery.
 
+## Verifying a deploy
+
+After publishing, verify the site boots in a real browser (module scripts and MIME are the
+classic failure), but do it on a FRESH navigation: a browser-harness tab recycled mid-navigation
+makes a working site appear unbooted (`window.__app` absent, zero errors). Before declaring a
+fresh deploy broken, re-check on a cache-busting URL (`?v=2`) and confirm with
+`performance.getEntriesByType('resource')` (all assets status 200) plus a dynamic `import('./module.js')` probe from the page context — imports succeeding means the app runs and
+the earlier read was a stale tab, not the site. here.now itself serves JS byte-identical with
+correct MIME; it only injects OG meta tags into the HTML head, so a diff between served and
+local HTML is expected and harmless. Cross-origin assets (Google Fonts, favicons) report
+`responseStatus: 0` in `performance.getEntriesByType('resource')` — that means no
+Timing-Allow-Origin header, not a failed request; confirm them via `document.fonts.status`
+and the loaded faces in `document.fonts` instead.
+
+## Single-page content sites (study guides, one-pagers)
+
+For a self-contained content page (a study guide, explainer, or one-pager converted from a chat answer):
+
+1. Write `index.html` into its own scratch subdir (the subdir becomes the site root).
+2. Lint locally before publishing — parse with Python's `html.parser.HTMLParser` and assert the things the page promises: every in-page anchor has a matching `id`, counts of repeated components (e.g. quiz `details` cards) match the content, `<title>` is present. This catches broken section links and truncation that a visual check misses.
+3. Publish with `publish.sh {dir} --client hermes`.
+4. Verify in the browser on a cache-busting URL (`?v=2`): structural counts (sections, cards, links) AND exercise any interactive JS (click toggle buttons, confirm all `<details>` open/close and the button label flips). A page can load fine with dead buttons.
+5. Report only the `siteUrl` plus one line on permanence (from `publish_result.auth_mode`).
+
+### Playlist / tracklist pages (mixtapes, shareable lists)
+
+When the page presents a tracklist or artist list, follow the content-page steps above plus:
+
+1. **Keep the curated JSON on disk** (title, artist, cover URL, track link, duration per track) so
+   the page build is a pure render pass and later edits don't require re-querying the API.
+2. **Cover art via the Deezer CDN size swap** — cover URLs look like
+   `.../images/.../1000x1000-000000-80-0-0.jpg`; string-replace the leading size token
+   (`1000x1000-` → `350x350-` for band art, `500x500-` for the OG image) to get any dimension
+   from the same URL. Use one real cover as the `og:image` so link unfurls carry artwork.
+3. **Hero mosaic**: a 24-tile grid of covers (`aspect-ratio: 1/1`, grid columns 6→4 on mobile)
+   reads as artwork without generating any images. `loading="lazy"` on everything below the fold;
+   never on the first row.
+4. **For non-streamer audiences**, add a line explaining each track link opens as a free
+   30-second browser preview with no account, and point band names at Bandcamp search.
+
+**Slug pitfall — one slug function, used everywhere:** compute section ids with a single
+`slug()` helper and use it for BOTH the table of contents and the `<section id>`s in the same
+generation pass. Never inject ids into already-rendered HTML with a regex postpass: it duplicates
+the first id and mangles characters like `@` and `&`, breaking TOC anchors in ways a visual
+check misses. Lint must assert: anchor hrefs ⊆ section ids AND ids unique AND repeat-component
+counts (sections, list items) match the source data.
+
 ## Update an existing site
 
 ```bash
@@ -52,6 +99,8 @@ The script auto-loads the `claimToken` from `.herenow/state.json` when updating 
 Authenticated updates require a saved API key.
 
 ## Client attribution
+
+For this user's publishes, always pass `--client hermes` — the reliability tracking wants the agent name, not the fallback value. Generic example:
 
 Pass `--client` so here.now can track reliability by agent:
 
@@ -216,14 +265,14 @@ Random slugs are assigned at creation; there is NO way to choose a custom slug (
 
 - **Handles** (`POST /api/v1/handle`) are **frozen** — returns `410 handle_claims_frozen`. Don't try them.
 - **Workspaces** (`POST /api/v1/accounts` with `{"displayName": ..., "subdomain": "rss-toolbox"}`) claim `{subdomain}.here.now`. Requires a paid plan (Hobby+). Check availability first: `GET /api/v1/accounts/subdomain-availability?subdomain=...`.
-- After creation, `provisioningStatus` is `degraded` (wildcard SSL `pending_validation`). Retry `POST /api/v1/accounts/{accountId}/provisioning`; it flips to `active` in ~30-60s. **Workspace publish writes return `409 workspace_not_ready` until it's active.**
+- After creation, `provisioningStatus` is `degraded` (wildcard SSL `pending_validation`). Retry `POST /api/v1/accounts/{accountId}/provisioning` each poll (GET alone never flips it); it goes `active` in ~30-60s. **Workspace publish writes return `409 workspace_not_ready` until it's active.** `POST /api/v1/accounts` nests the account under an `"account"` key in the response — top-level `accountId` is absent, so naive parsing fails AFTER the workspace was created (find-by-subdomain before ever creating, or you orphan workspaces).
 - `GET /api/v1/accounts` response shape: `{"accounts": [{accountId, subdomain, plan, role, provisioningStatus, ...}], "currentAccountId"}` — the id field is **`accountId`**, not `id`. Workspace accounts have `type: "org"`; the personal account has `subdomain: null`.
 - `GET /api/v1/publishes` list entries do NOT include a `manifest` — call `GET /api/v1/publish/{slug}` per site to see files. To find which site is "the one" in a workspace, check each slug's detail for an `index.html` entry.
-- The here.now API intermittently hangs (read timeout, 0 bytes) on publish routes for minutes at a time, then recovers — retry with backoff (30-60s pauses) instead of concluding the API is down. Public site routes stay fast throughout; a fast 401/200 on other routes means the API is up and the specific route is having a moment.
+- The here.now API intermittently hangs (read timeout, 0 bytes) on publish routes for minutes at a time, then recovers — retry with backoff (30-60s pauses) instead of concluding the API is down. Public site routes stay fast throughout; a fast 401/200 on other routes means the API is up and the specific route is having a moment. Transient `socket.gaierror: Name or service not known` can also hit mid-flow (observed on finalize right after R2 uploads) while `getaddrinfo` in the same process resolves fine — retry, or shell out to curl, which worked every time. Persist the slug to local state IMMEDIATELY after create so a later crash doesn't orphan-create a duplicate site (recover orphans via `GET /api/v1/publishes` with the workspace header).
 - Publish into the workspace by adding header `X-HereNow-Account: {accountId}` to every API call (create/upload/finalize/access/metadata). `publish.sh` does NOT support this header — use the direct API flow (create → PUT presigned → finalize) from `references/REFERENCE.md`.
 - New workspace sites default to access mode `account_members` — the label URL returns `401 access_restricted` publicly. Open it with `PATCH /api/v1/publish/{slug}/access {"mode": "anyone_with_link"}` (with the workspace header).
 - The published site gets a label URL like `{label}.{subdomain}.here.now` (e.g. `rss-universe.rss-toolbox.here.now`), renamable via `PATCH /api/v1/accounts/:accountId/site-labels/:label` (old label 307-redirects). The bare `{subdomain}.here.now` root is the workspace dashboard — it cannot serve a site.
-- Labels auto-assign from the viewer `title` (so `"title": "The RSS Universe"` → label `rss-universe`). To get a short URL, create a workspace with a short subdomain (check `GET /api/v1/accounts/subdomain-availability?subdomain=...` — short names like `rss` are often free) then rename the auto-label to taste: `toolbox.rss.here.now`. Old label and old workspace can be deleted (`DELETE /api/v1/accounts/{id}` removes its sites too).
+- Labels auto-assign from the viewer `title` (so `"title": "The RSS Universe"` → label `rss-universe`) — also on direct-API creates into a workspace. `GET /api/v1/accounts/:id/site-labels` lists them (each has `labelId`, `hostname`, `slug`); rename with `PATCH /api/v1/accounts/:id/site-labels/:currentLabel` body `{"label": "newlabel"}`; a site can hold only ONE active label, so POST /api/v1/accounts/:id/site-labels returns `conflict` if one exists — PATCH instead. Old label 307-redirects. The bare `{subdomain}.here.now` root is the workspace dashboard — it cannot serve a site.
 
 ## Beyond the script
 
@@ -268,7 +317,7 @@ DELETE /api/v1/me/variables/{name}
 ## Customization Tips
 
 * Add a "Copy" button to code blocks on your HTML pages: [references/add-copy-button-to-code-blocks.md](references/add-copy-button-to-code-blocks.md)
-
+* For standing personal sites (source repo + permanent slug + custom domain), follow the edit cycle and the user's copy-voice rules: [references/personal-site-edit-workflow.md](references/personal-site-edit-workflow.md)
 ## Payment gating
 
 Sites can require stablecoin payment on the Tempo network before granting access. Payments go directly from the visitor's wallet to the publisher's wallet.
@@ -366,6 +415,17 @@ The response includes `is_apex`, DNS instructions, and (for apex domains) an `ow
   2. Add a **TXT** record using the `name` and `value` from the `ownership_verification` field in the response.
 
 SSL is provisioned automatically once DNS is verified.
+
+### Connect a domain to a site (the step people forget)
+
+Registering the domain and getting DNS right is NOT enough — a custom domain with no link serves a bare placeholder (white page with the domain name on it). The full sequence:
+
+1. `POST /api/v1/domains` with the domain; add the DNS records it returns (CNAME → `fallback.here.now` for subdomains; ALIAS/ANAME + TXT ownership record for apexes).
+2. Poll `GET /api/v1/domains/:domain` until `status` is `active` (DNS verified + SSL issued).
+3. **Mount the site**: `POST /api/v1/links` with `{"location": "", "slug": "<site-slug>", "domain": "<domain>"}`. Empty location = homepage. Without this link the domain shows the placeholder forever.
+4. Verify `GET /api/v1/links` includes the new link, then check the live domain in a browser.
+
+Edge propagation after the link POST can exceed the documented 60s — a fresh page load may still serve the placeholder (or 403) for several minutes. Poll with curl every ~10s instead of concluding the mount failed, and confirm content by checking for a string unique to the real page in the served HTML.
 
 ### Check domain status
 

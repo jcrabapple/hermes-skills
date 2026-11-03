@@ -26,6 +26,8 @@ Use this skill when:
 - Quality and spec compliance are important
 - You want automated review between tasks
 
+**Standing user preference (2026-10-29): profile-routed coding.** Jason's default/main model (Kimi K3.1 Pro via Kimi Code) orchestrates coding projects: clarify the objective, inspect enough context to plan, decompose the work, route cards, integrate handoffs, and verify the final result. Assign implementation to the `coder` profile (Software Engineer, pinned to `kimi-for-coding` on Kimi Code) and all code review to the `reviewer` profile (Gemini 3.8 Flash via Solstice). Trivial changes are the exception: the default model may handle small, localized, low-risk edits directly without Kanban or delegated review. If the blast radius or validation is uncertain, use the full profile-routed loop. For nontrivial work, use Kanban profile assignment so workers inherit their profile pins; generic `delegate_task` children inherit the parent's model and are NOT a substitute. Do not route coding or review through OpenRouter by default, and do not silently take over nontrivial implementation when delegation fails. Send findings back to `coder`, then have `reviewer` re-review; the orchestrator independently checks the diff, tests/build, and git state before reporting completion. Auxiliary models and cron jobs keep their existing OpenRouter routing, preferably Crusoe then Cloudflare. Treat `kimi-for-coding` as an alias; do not hardcode whichever Kimi version it currently resolves to.
+
 **vs. manual execution:**
 - Fresh context per task (no confusion from accumulated state)
 - Automated review process catches issues early
@@ -195,6 +197,14 @@ The two-stage review above has a hidden weakness: the coordinator relays the imp
 3. **Reviewers never fix.** A reviewer emits numbered findings and stops. Fixes go to the implementer or a fresh fix agent. Once a reviewer edits the code it is a co-author and is disqualified from reviewing that work.
 4. **Concurrent reviewers share no verdict channel.** When spec and quality reviewers run in parallel, dispatch both before reading either, and never paste one reviewer's verdict into the other's context.
 5. **Red-test dismissal needs adjudication.** Only an independent reviewer can dismiss a failing test as "documents buggy behavior", with evidence. The author never dismisses its own red test.
+
+### The Review Packet
+
+The most reliable way to make a reviewer blind: give it a directory, not the repo.
+
+1. Build a packet dir in scratch: `PROMPT.md` (review scope, priorities, output format, "Read only. Do NOT edit any file.") plus the inputs it needs: the diff (`git diff main..HEAD -- <paths> > change.diff`), copies of every changed file preserving relative paths, and a few existing files as convention references. Copy in any cross-project reference files (e.g. the equivalent component from another codebase) it should compare against.
+2. Dispatch with: "Your review packet is the directory <path>. Read PROMPT.md and follow it exactly. Do not read or modify anything outside it (never touch the repo). Read-only shell commands allowed."
+3. Why the packet beats pointing a reviewer at the repo: it cannot discover the implementer's commit messages, branch name, or test-run history by wandering, and it cannot edit code it reviews. Confine file copies to what the diff touches — extra stale files invite findings about code nobody changed.
 
 ## Conflict Resolution (Arbiter)
 

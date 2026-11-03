@@ -23,6 +23,7 @@ import ipaddress
 import os
 import sys
 import tempfile
+import time
 import urllib.request
 from datetime import datetime, timezone
 
@@ -41,13 +42,22 @@ TOR_FILE = os.path.join(DATA_DIR, "tor_exit_nodes.txt")
 TOR_MIN_LINES = 500
 
 TIMEOUT = 60
-UA = "hermes-mastodon-admin/1.0 (+dmv.community signup screening)"
+UA = "hermes-mastodon-admin/1.0 (+your-instance.example signup screening)"
 
 
-def fetch(url):
-    req = urllib.request.Request(url, headers={"User-Agent": UA})
-    with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
-        return resp.read().decode("utf-8", "replace")
+def fetch(url, attempts=3):
+    """Fetch with retries — torproject.org connections reset occasionally."""
+    last = None
+    for i in range(attempts):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": UA})
+            with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
+                return resp.read().decode("utf-8", "replace")
+        except Exception as e:
+            last = e
+            if i + 1 < attempts:
+                time.sleep(4 * (i + 1))
+    raise last
 
 
 def write_atomic(path, text):

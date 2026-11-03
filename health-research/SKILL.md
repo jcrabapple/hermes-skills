@@ -163,6 +163,28 @@ they're worried about, or a general topic. Workflow:
 5. **End with the standard disclaimer and a "Questions for your doctor"
    section** (3–5 questions tailored to the condition).
 
+#### Mode 2 output rules (always apply)
+
+- **Emergency banner at the top when the condition has acute presentations.**
+  Conditions like intracranial hypertension can present as emergencies even
+  when the user is researching the chronic form — a one-line banner before the
+  summary ('if sudden severe headache / confusion / rapidly worsening vision,
+  seek emergency care now') costs two sentences and closes the gap triage
+  would have caught. Don't restrict red-flag framing to Mode 1.
+- **Per-intervention evidence table with the caveats named.** For treatment
+  sections, one row per intervention with: what the evidence shows, then the
+  specific limitation — trial sample size, underpowered for which outcome,
+  effect below the trial's own clinically-important threshold, nonrandomized
+  design. A bare 'strong/moderate/limited' tag hides exactly the nuance the
+  user needs for a doctor conversation; spell out the caveat in the cell.
+- **Verify every citation URL before delivering.** Batch all URLs through
+  `curl -L -o /dev/null -w '%{http_code}'` (parallel via execute_code) and
+  drop or fix any non-200. A dead citation link in a health report is worse
+  than one fewer source.
+- **Save the deliverable.** Write the report to a file (scratch or the wiki
+  per wiki-ingestion) and tell the user where it lives — chat-only health
+  summaries get lost right when the user needs them for an appointment.
+
 ### Mode 3 — Prep (help me talk to my doctor)
 
 User wants to prepare for a medical appointment. Workflow:
@@ -324,6 +346,9 @@ Use these formats. Adapt the content; keep the structure.
 | Agent says "you probably have X" | False reassurance or false alarm | Always frame as differential: "Conditions to consider, in rough order of likelihood." |
 | Agent gives medical advice with confident tone | Undermines clinician's role | Use uncertain, collaborative language: "What guidelines suggest is…" / "It's reasonable to ask your doctor about…" |
 | Agent over-relies on one source | Single point of failure / single source's bias | At least 3 sources, including ≥1 Tier-1 patient-facing source |
+| One source's anatomical rule used as the load-bearing differential argument (e.g. "condition X spares the Y fold") | The user names a specific body site that refutes it and the whole ranking collapses; patient-facing sources flatly disagree on such claims | Before treating any location/distribution claim as a discriminator, check it against at least two independent sources; if they conflict, say the conflict exists and pick discriminators the sources agree on |
+| New user detail (exact site, timeline) invalidates an earlier suggested test or assumption | The user follows the obsolete advice, wasting time or money | When a pivot occurs, explicitly retract the superseded advice ("drop that trial"), not just present the new plan |
+| Saved deliverable goes stale after a mid-conversation pivot | The user brings last week's wrong reasoning to the appointment | Rewrite the report to match the current framing (keep a short CORRECTION note where the record should show the change); never leave the discarded hypothesis as the headline |
 | User asks about specific symptoms during pregnancy | Standard adult advice can be wrong | Flag pregnancy/pediatric cases immediately and defer to clinician |
 | Agent treats forums (Reddit, patient forums) as authoritative | Anecdote ≠ evidence | Stick to Tier-1 / Tier-2 sources. Mention patient experience only when from a curated source like healthtalk.org |
 | Agent dumps a 10-page essay | User can't use it | Use the templates. Keep summary sections short. |
@@ -331,6 +356,8 @@ Use these formats. Adapt the content; keep the structure.
 | User says "I take Claritin" / "Tylenol" / "Sudafed" without checking the combination | You miss that it's actually Claritin-D / Tylenol PM / etc. with decongestants or sedatives driving the symptoms | Always ask: exact name on box, plain vs. combination product, behind-the-counter status, frequency, start date. See `references/otc-medications.md`. |
 | User reveals a timeline mismatch (symptom predates the condition you blamed) | You keep the wrong driver in the differential and the user wastes the visit | When the timeline doesn't fit, re-evaluate the whole differential and explicitly re-state the new framing to the user. |
 | Agent gives a one-shot answer in the first turn | Misses the iterative refinement that real diagnostic conversations need | Build the differential iteratively across turns. Re-present it when major pivots occur. |
+| User starts an OTC self-treatment bought at retail (e.g. an active ingredient at 12% when every RCT used 15% or 20%) | A failure gets recorded as "the treatment doesn't work for me" when it only proves the unstudied product failed; the prescription strength stays untested and the user gives up early | Frame the trial explicitly as a test of the specific product, not the ingredient; state the studied strength and note the prescription version remains a next step. Also verify the actual product (brand + ingredient list) rather than trusting the marketed claim — retail listings overstate or mislabel actives. |
+| User announces a self-treatment trial with a vague plan ("regular washing and the product") | Bad technique burns the trial down in week one and the failure is misattributed to the treatment | Deliver the application protocol when the purchase is announced, not later: start frequency, expected irritation window vs disease-worsening signs, what not to layer, and the assessment interval taken from the drug label itself. |
 
 ## References (loaded on demand)
 

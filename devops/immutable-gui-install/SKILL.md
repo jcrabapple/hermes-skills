@@ -146,7 +146,7 @@ Some apps (Telegram Desktop, Blender, etc.) ship as a folder of pre-built ELF ex
    ```
    [Desktop Entry]
    Name=App Name
-   Exec=~/Applications/AppName/AppName -- %u
+   Exec=~Applications/AppName/AppName -- %u
    Icon=appname
    Terminal=false
    Type=Application

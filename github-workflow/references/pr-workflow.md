@@ -274,6 +274,15 @@ When asked to auto-fix CI, follow this loop:
 5. Wait for CI → re-check status
 6. Repeat if still failing (up to 3 attempts, then ask the user)
 
+### Pitfall: never force-push a shared PR branch — re-fetch and reconcile first
+
+Before ANY history-rewriting push (`--force`, `--force-with-lease`) to a PR branch, re-fetch and check the remote actually still points where you last saw it:
+
+1. `git fetch origin <branch>` and compare `origin/<branch>` to your last-seen head (`gh pr view N --json headRefOid`).
+2. If the remote moved since your fetch, someone else (maintainer, co-author, bot) pushed. Read their commits (`git log <your-seen-head>..origin/<branch>`) — they may have already merged master, fixed what you were rebasing, or built on your commits.
+3. If their head is current with master or supersedes your rebase, **abandon the rebase and push nothing**. A force push rewrites their commits into your rewritten history; `--force-with-lease` does not catch this if the lease was taken against the stale ref.
+4. Any long local verification run (test gate, build) should be pinned to the exact head that will be merged — record `git rev-parse HEAD` and confirm it matches the PR's `headRefOid` before claiming your results cover the branch.
+
 ## 6. Merging
 
 **With gh:**

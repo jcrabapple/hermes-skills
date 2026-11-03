@@ -1,0 +1,9 @@
+[package]
+name = "egui-app"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+# glow avoids pulling in all of wgpu (much smaller binary/wasm).
+# Swap to features = ["wgpu", "persistence", "x11", "wayland"] if you need wgpu.
+eframe = { version = "0.36", default-features = false, features = ["glow", "persistence", "x11", "wayland"] }

@@ -74,7 +74,7 @@ The script should:
 ```bash
 # 1. Force a run and check the output is now tiny (~159 bytes vs 50KB+)
 hermes cron run <job_id>
-ls -t ~/.hermes/cron/output/<job_id>/ | head -1
+ls -t /var~.hermes/cron/output/<job_id>/ | head -1
 # Should be ~159 bytes with "Mode: no_agent (script)" in the header
 
 # 2. Confirm cost is dropping
@@ -86,8 +86,8 @@ hermes-spend --days 1 --top jobs -n 5
 # e.g., podman stop <service> && wait for cron tick && check inbox
 
 # 4. Clean up the stale output directory
-rm -rf ~/.hermes/cron/output/<job_id>/
-mkdir -p ~/.hermes/cron/output/<job_id>/
+rm -rf /var~.hermes/cron/output/<job_id>/
+mkdir -p /var~.hermes/cron/output/<job_id>/
 ```
 
 ## Pitfalls

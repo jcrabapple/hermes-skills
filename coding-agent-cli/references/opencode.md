@@ -200,7 +200,7 @@ terminal(command="opencode stats --days 7 --models anthropic/claude-sonnet-4")
 On Aurora (Universal Blue/Fedora immutable), `/etc/profile.d/brew.sh` appends linuxbrew to PATH. If linuxbrew previously had an `opencode` binary (e.g. via `brew install`) that was later removed, bash caches the stale path in its hash table:
 
 ```
-bash: $(brew --prefix)/bin/opencode: No such file or directory
+bash: /home/linuxbrew/.linuxbrew/bin/opencode: No such file or directory
 ```
 
 After `hash -r`, the cache clears but `~/.opencode/bin` may still not be in PATH if `.bashrc` isn't sourced in that session.

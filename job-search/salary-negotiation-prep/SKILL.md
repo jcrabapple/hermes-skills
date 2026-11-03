@@ -1,6 +1,13 @@
 ---
-name: Salary Negotiation Prep
+name: salary-negotiation-prep
 description: Research market rates, build negotiation strategy, and create counter-offer scripts
+version: 1.0.0
+author: Hermes Agent
+license: MIT
+metadata:
+  hermes:
+    tags: [career, negotiation, salary, compensation, offers]
+    related_skills: [offer-comparison-analyzer, interview-prep-generator]
 ---
 
 # Salary Negotiation Prep

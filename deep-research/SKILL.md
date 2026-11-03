@@ -231,6 +231,8 @@ Verdict: PASS → deliver. FAIL → return to synthesis with specific correction
 
 See [references/search-guide.md](references/search-guide.md) for query patterns, temporal precision rules, and diversity checklist.
 
+New-model / new-provider releases: follow [references/model-release-research.md](references/model-release-research.md) — source hierarchy for vendor claims plus the API-probe procedure for verifying an undisclosed context window.
+
 ### When to Use nanogpt_web_extract vs web_extract
 
 **`web_extract`** (preferred for Wikipedia and large pages): Returns clean markdown summaries capped at ~5000 chars/page. Handles 5 URLs per call. Best for Wikipedia articles, news articles, and any source where a structured summary is sufficient. Does NOT return raw full content.
@@ -390,6 +392,7 @@ The `scripts/with_wiki_ingestion.py` script provides automated wrappers for this
 
 ## Pitfalls
 
+- **X/Twitter status URLs never resolve via web_extract or the browser (x.com returns chrome-error).** Use `curl https://api.fxtwitter.com/<user>/status/<id>` for full tweet JSON (text, media, engagement, author, quoted tweet) or api.vxtwitter.com; for longer threads try `https://cdn.syndication.twimg.com/tweet-result?id=<id>&lang=en&token=<t>` where token = base36 of ((id/1e15)*π) with zeros and dots stripped. fxtwitter alone is usually enough. Verified 2026-09-13 (Cresta deep dive).
 - **web_extract may be blocked in cron sessions.** Cloudflare WAF, rate limits, or billing errors can block web extraction when running from cron. When this happens, proceed with the model's existing knowledge rather than aborting. A degraded research report is better than no output. The weekly-blog skill documents this pattern ("proceed with model knowledge") but any skill loading deep-research in cron should be aware.
 - **Banking/financial API research**: When researching US banking APIs, always separate read access (transactions/balances via Plaid — widely available) from write access (money movement — almost never available for personal accounts). The US has no PSD2 equivalent. Plaid Transfer explicitly prohibits same-person transfers. Mercury Personal is the only US personal account with a full API including internal transfers. See [references/us-banking-apis.md](references/us-banking-apis.md).
 - **hermes_tools is not available in cron Python sandbox.** `from hermes_tools import web_search` (or any hermes_tools import) will fail with `ModuleNotFoundError` in cron sessions. Use terminal `curl` commands or agent-level `web_search`/`nanogpt_web_search` tool calls instead of trying to import them in `execute_code`.
@@ -406,7 +409,7 @@ After research is complete, the output depends on what the user asked for:
 
 - **Research report only** — load the **article-writing** skill for structured report/article output
 - **Save to Obsidian** — save full research findings (with sources, data tables, timelines) to `$VAULT/Research/YYYY-MM-DD-slug.md` using the Obsidian skill conventions
-- **Blog post** — write to `~/blog/slug.md` using the pico-sh blog post template (H1 title, italic date/tag line, conversational-but-substantive voice, Sources block at end), then rsync to prose.sh
+- **Blog post** — draft with the `writing` skill (draft mode), de-slop in `edit` mode, and require `~/.omp/agent/skills/writing/scripts/lint.sh` exit 0 before publishing; write to `~/blog/slug.md` using the pico-sh blog post template (H1 title, italic date/tag line, conversational-but-substantive voice, Sources block at end), then rsync to prose.sh
 - **Mastodon** — compose a short punchy post (no emdashes, no markdown, ≤1989 chars, relevant hashtags + blog link), use `mastodon_post.py` helper script. For fact-checks, deliver a clear "Claim | Verdict" table to the user, then summarize the "Bottom Line" for the Mastodon post.
 
 ### Full Research → Obsidian → Blog → Mastodon Pipeline Workflow
@@ -423,7 +426,8 @@ When the user asks for a complete research-to-publication workflow (e.g., "resea
     *   **Voice:** Read 1-2 recent blog posts from `~/blog/` to match Jason's established voice and tone. Blog posts should be informative but conversational.
     *   **Content:** Distill the key findings from the Obsidian note into a coherent narrative. Avoid jargon where possible, and clearly attribute sources.
     *   **Location:** Write to `~/blog/slug.md` using the pico-sh blog post template (H1 title, italic date/tag line, conversational-but-substantive voice, Sources block at end).
-    *   **Referenced Skill:** Utilize the `article-writing` skill for structured content generation.
+    *   **De-slop:** Run the `writing` skill in `edit` mode on the draft (minimum effective edits), then the deterministic lint gate: `~/.omp/agent/skills/writing/scripts/lint.sh ~/blog/slug.md`. Fix all findings until exit 0. This gate blocks step 4 (publish).
+    *   **Referenced Skill:** Utilize the `article-writing` skill for structured content generation and the `writing` skill's `edit` mode for de-slop.
 4.  **Publish Blog Post (Pico-sh)**:
     *   **Action:** Rsync the newly created markdown file to prose.sh.
     *   **Verification:** Verify successful publication with `curl -sf https://hermez.prose.sh/slug` (do not use `ssh prose.sh stat` as it may fail on valid files).

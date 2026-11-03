@@ -27,7 +27,7 @@ Singles, EPs, and compilations are deliberately excluded — full albums only.
 LASTFM_API_KEY=...           # https://www.last.fm/api/account/create
 LASTFM_USERNAME=...          # your Last.fm username
 AGENTMAIL_API_KEY=...        # https://agentmail.to
-AGENTMAIL_INBOX=...          # sender address (e.g. your-agent@agentmail.to)
+AGENTMAIL_INBOX=...          # sender address (e.g. your-you@example.com)
 DIGEST_RECIPIENT=...         # where to send the digest (e.g. you@example.com)
 ```
 

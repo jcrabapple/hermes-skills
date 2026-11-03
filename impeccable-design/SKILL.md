@@ -306,6 +306,12 @@ the finding against the source:
   Tailwind/DTCG
 - **`popular-web-designs`**: 54 real design system references (Stripe,
   Linear, Vercel) as HTML/CSS
+- **`modern-web-guidance`**: current platform implementation patterns and
+  per-browser Baseline data (native dialogs/popovers, scroll effects, view
+  transitions, scrollbars, forms). Search it when moving from the visual
+  language to implementation, and follow its MANDATORY constraints
+  (`prefers-reduced-motion`, top-layer transitions) rather than what models
+  remember.
 
 ## Pitfalls
 

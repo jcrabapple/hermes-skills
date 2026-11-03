@@ -1,6 +1,6 @@
 ---
 name: dynacat-config
-description: Troubleshoot, configure, and customize Dynacat dashboards (v2.1.0). Covers dynacat.yml structure, pages/columns/widgets, themes, Docker deployment, environment variables, secrets, icons, and $include directives.
+description: Use when editing or debugging the Dynacat dashboard (aurora:8081). Covers v3.0.1 config, widgets, themes, podman unit, and the dynacat-feeds sidecar.
 references:
   - configuration.md
   - installation.md
@@ -19,7 +19,19 @@ references:
 
 # Dynacat Configuration Skill
 
-Use this skill when the user needs help with his Dynacat dashboard — troubleshooting widget errors, adding/modifying widgets, changing themes, fixing config syntax, Docker deployment, or customizing pages.
+Use this skill when Jason needs help with his Dynacat dashboard — troubleshooting widget errors, adding/modifying widgets, changing themes, fixing config syntax, Docker deployment, or customizing pages.
+
+## Jason's deployment (read first)
+
+Layout, sidecar, and verification steps live in `references/jason-deployment.md`. Short version:
+- Dynacat 3.0.1 at `http://aurora:8081`, unit `container-dynacat.service` (hand-maintained podman-run unit; tag also in `~/dynacat/docker-compose.yml`). `~/dynacat` is a git repo: commit after edits.
+- Config: `~/dynacat/config/dynacat.yml` only holds server/theme + `$include: pages/<page>.yml` (home, ops, media, feeds). `pages/health.yml.parked` = dead :8099 health API page.
+- Live widgets (House, Solar, Pulse, LLM spend, Cron, Services, Containers, your-instance.example, Last.fm, Overseerr, YouTube, Reddit) are `custom-api`/`rss` widgets reading the **dynacat-feeds** sidecar at `http://host.containers.internal:8098` with header `X-Feeds-Token: ${FEEDS_TOKEN}` (`~/dynacat/.env`, passed via `--env-file`). Source + README: `~/projects/dynacat-feeds`. Put aggregation/secrets in the sidecar, keep templates dumb.
+- Custom CSS `/assets/custom.css` defines `df-*` classes (stats, bars, chips, dots, covers, posters, videos, meters).
+- Public at **https://your-instance.example** via tunnel `dynacat` (UUID b06e4b64-d040-419a-af64-d68b7b2ca795, `~/.cloudflared/dynacat.yml`, unit `cloudflared-dynacat.service`) -> 127.0.0.1:8081. LAN: http://192.168.1.67:8081.
+- Native Dynacat login (user `jason`): `auth.secret-key: ${DYNACAT_AUTH_SECRET}`, `password-hash: ${DYNACAT_PASSWORD_HASH}` from `~/dynacat/.env`; plaintext for Jason in `~/.config/dynacat.env` (600). Never print it. Session cookie lasts 14 days and auto-renews when <7 days remain (AUTH_TOKEN_VALID_PERIOD / REGEN_BEFORE in auth.go), stateless so it survives restarts. Changing env values needs a container restart, not just a config reload. Rotating DYNACAT_AUTH_SECRET logs everyone out.
+- `server.proxied: true` + `trusted-proxies: [192.168.1.67, 169.254.1.2]`. Under rootless pasta, cloudflared's loopback connections appear in the container as the host's LAN IP (192.168.1.67) and host->LAN-IP connections as 169.254.1.2; other LAN devices keep their real IPs. Verify by checking a failed-login log line shows the WAN IP and the login `Set-Cookie` has `Secure`. If Aurora's DHCP IP changes, update the list.
+- UI editor enabled for `jason` only (`editing-users`).
 
 ## Quick Reference
 
@@ -385,7 +397,23 @@ YouTube deprecated their legacy XML feed API (`/feed/channel?id=UCxxxx` and `/fe
 
 ## Pitfalls
 
+### Monitor shows a wall of ERROR (2-3 ms) that clears a minute later
+Cause: brief DNS failures inside the rootless container (pasta resolver path). The host resolver was fine; container probes caught `wget: bad address` about 1 in 120, and one burst hit 15 of 19 Cloudflare-proxied sites at once. Dynacat's monitor fails a site on one attempt and keeps the red tick in `show-history` for an hour. Fix in place: every monitor site uses `check-url: http://host.containers.internal:8098/probe?token=${FEEDS_TOKEN}&url=<urlencoded>` plus `timeout: 15s`, so checks run from the host with one retry and the real status passes through (`alt-status-codes` still apply). New monitor sites must follow the same pattern, and the host must be in `PROBE_ALLOWED_SUFFIXES` in feeds.py. Diagnose with `journalctl --user -u dynacat-feeds | grep probe` (retries are logged). Restarting Dynacat clears the in-memory history strip.
 
+### Never bind-mount the LIVE config dir with `:Z` into a second container
+`podman run -v ~/dynacat/config:/app/config:Z ... config:print` relabels the directory with a new private SELinux MCS category, and the running dynacat container instantly loses read access (`open /app/config/dynacat.yml: permission denied` in logs, new pages 404). Fix: `systemctl --user restart container-dynacat`. To validate config, copy it to scratch first, or just let auto-reload pick it up and read `podman logs --since 2m dynacat`.
+
+### YouTube `videos` widget is dead (channel XML feeds 404 since 2026)
+Logs show `YouTube channel or playlist not found` for every channel. Don't chase API keys: the sidecar's `/youtube` endpoint scrapes channels with `yt-dlp --flat-playlist` every 2h (channel list = `YOUTUBE_CHANNELS` in feeds.py) and a custom-api grid renders it.
+
+### Reddit RSS 429s from Aurora's IP
+Anonymous Reddit allows ~1 req/min/IP and Dynacat refetches every feed on each config reload/restart, which got the IP throttled (429 even on the first request of a window). Never point an `rss` widget straight at reddit.com; use the sidecar `/rss/reddit` (one combined `r/a+b` Atom fetch per 30 min, 15 min backoff persisted to disk, placeholder entry while blocked). Real fix if it stays blocked: a Reddit script-app OAuth client.
+
+### Don't use `loading="lazy"` on images in custom-api templates
+Dynacat CSS hides `img[loading=lazy]` until its JS adds `.loaded`; images inside custom-api HTML can stay invisible/faded. Plain `<img>` is fine.
+
+### GoToSocial releases live on Codeberg
+`superseriousbusiness/gotosocial` 404s on GitHub; use `codeberg:superseriousbusiness/gotosocial` in `releases`.
 
 ### Container can't reach host services (custom-api to local API)
 

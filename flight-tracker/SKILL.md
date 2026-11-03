@@ -1,24 +1,29 @@
 ---
 name: flight-tracker
 description: Track flights using AviationStack API — real-time status, gate changes, delays, terminal info. Parse airline booking emails to auto-discover flights. Cron monitoring on travel days.
+author: hermes
 category: travel
 ---
 
-# Flight Tracker
+# Flight Tracker Skill
 
-Track flights in real-time: status, gates, terminals, delays, baggage claims. Auto-discovers flights by parsing airline confirmation emails. Monitors upcoming flights on travel days via cron.
+Track flights in real-time: status, gates, terminals, delays, baggage claims.
+Automatically discovers flights by parsing airline confirmation emails.
+Monitors upcoming flights on travel days via cron.
 
 ## Prerequisites
 
-1. AviationStack API key (free tier: 500 req/month) — sign up at [aviationstack.com](https://aviationstack.com/)
-2. AgentMail inbox for receiving forwarded booking confirmations
+1. AviationStack API key (free tier: 500 req/month)
+2. AgentMail inbox for receiving airline emails
 3. `curl` installed
 
 ## Configuration
 
-**API Key**: Set `AVIATIONSTACK_API_KEY` in `~/.hermes/.env` or export it in your shell. Never hardcode the key into scripts or commit it to source control.
+**API Key**: Set `AVIATIONSTACK_API_KEY` in `~/.hermes/.env` or pass directly.
 
-**AgentMail Inbox**: Set `AGENTMAIL_INBOX` to the address where you'll forward airline booking confirmations. The skill polls this inbox for new itineraries.
+The API key is: `<aviationstack-api-key>`
+
+**AgentMail Inbox**: `you@example.com` — users forward booking confirmations here.
 
 ## AviationStack API Endpoints
 
@@ -31,7 +36,7 @@ https://api.aviationstack.com/v1/flights
 
 | Parameter | Description | Example |
 |-----------|-------------|---------|
-| `access_key` | API key (required) | (your key) |
+| `access_key` | API key (required) | `68ae65ac...` |
 | `flight_iata` | Flight number (IATA) | `UA123` |
 | `flight_icao` | Flight number (ICAO) | `UAL123` |
 | `dep_iata` | Departure airport | `SFO` |
@@ -45,17 +50,17 @@ https://api.aviationstack.com/v1/flights
 ### Example Calls
 
 ```bash
-# Track a specific flight
-curl -s "https://api.aviationstack.com/v1/flights?access_key=$AVIATIONSTACK_API_KEY&flight_iata=UA123"
+# Track specific flight
+curl -s "https://api.aviationstack.com/v1/flights?access_key=KEY&flight_iata=UA123"
 
 # All flights SFO → OGG today
-curl -s "https://api.aviationstack.com/v1/flights?access_key=$AVIATIONSTACK_API_KEY&dep_iata=SFO&arr_iata=OGG"
+curl -s "https://api.aviationstack.com/v1/flights?access_key=KEY&dep_iata=SFO&arr_iata=OGG"
 
 # All United flights today
-curl -s "https://api.aviationstack.com/v1/flights?access_key=$AVIATIONSTACK_API_KEY&airline_iata=UA&date=2026-04-05"
+curl -s "https://api.aviationstack.com/v1/flights?access_key=KEY&airline_iata=UA&date=2026-04-05"
 
 # Active flights only
-curl -s "https://api.aviationstack.com/v1/flights?access_key=$AVIATIONSTACK_API_KEY&flight_iata=UA123&flight_status=active"
+curl -s "https://api.aviationstack.com/v1/flights?access_key=KEY&flight_iata=UA123&flight_status=active"
 ```
 
 ### Response Structure
@@ -76,7 +81,7 @@ Key fields in the response:
 
 ## Email Parsing
 
-When an airline confirmation email arrives in your AgentMail inbox:
+When a United Airlines (or other airline) confirmation email arrives at `you@example.com`:
 
 1. Use AgentMail tools to list threads/messages in the inbox
 2. Look for emails with subjects like:
@@ -94,7 +99,7 @@ When an airline confirmation email arrives in your AgentMail inbox:
 ### On-Demand Flight Check
 
 ```bash
-curl -s "https://api.aviationstack.com/v1/flights?access_key=$AVIATIONSTACK_API_KEY&flight_iata=UA123" | \
+curl -s "https://api.aviationstack.com/v1/flights?access_key=KEY&flight_iata=UA123" | \
 python3 -c "
 import json, sys
 data = json.load(sys.stdin)
@@ -127,20 +132,16 @@ Create a cron job that:
 2. Compares current gate/delay status to last known state
 3. Alerts only on **changes** (gate change, new delay, status change)
 
-Polling frequency: every 30 minutes from 4 hours before departure until wheels up. The free tier is 500 requests/month — plan polling carefully.
+Polling frequency: every 30 minutes from 4 hours before departure until wheels up.
 
-### Suggested Route File Format
+### Key Hawaii Routes
 
-For personal tracking, keep a small file (e.g. `~/.hermes/travelogue/<trip>/flights.json`) with the routes you care about:
-
-```json
-[
-  { "date": "2026-06-01", "flight": "UA123", "from": "SFO", "to": "LAX" },
-  { "date": "2026-06-08", "flight": "UA456", "from": "LAX", "to": "SFO" }
-]
-```
-
-The cron prompt can read this file to know what to poll.
+Common routes to/from Maui (OGG):
+- **SFO → OGG**: UA 1749, UA 287, HA 51, AS 879, WN 1234
+- **LAX → OGG**: UA 1175, HA 11, AS 895, WN 2300
+- **SEA → OGG**: AS 857, DL 475, HA 27
+- **DEN → OGG**: UA 1647, WN 3456
+- **OGG → SFO** (return): UA 1746, UA 286, HA 50, AS 878
 
 ## Common IATA Airport Codes
 
@@ -176,6 +177,6 @@ The cron prompt can read this file to know what to poll.
 1. **HTTP only** — AviationStack free tier requires `http://`, not `https://`. Using HTTPS returns auth errors.
 2. **Codeshares** — The API returns both the marketed flight and the actual operating flight. Always check `flight.codeshared` for the real flight number.
 3. **Rate limits** — 500 req/month on free tier. Don't poll more than every 30 min on travel days.
-4. **Time zones** — All timestamps are UTC. Convert to the relevant local time zone (HST = UTC-10 for Hawaii, PT = UTC-8, ET = UTC-5, etc.).
-5. **Gate null values** — Gates may be null until 2-3 hours before departure. This is normal — don't alert on it.
+4. **Time zones** — All timestamps are UTC. Convert to local (ET for user, HST for Hawaii = UTC-10).
+5. **Gate null values** — Gates may be null until 2-3 hours before departure. This is normal.
 6. **Historical data** — Free tier doesn't support historical flight lookups beyond scheduled data.

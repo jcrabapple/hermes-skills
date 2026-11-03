@@ -128,7 +128,7 @@ For cron jobs, use the **self-contained script pattern** — the script fetches 
 
 ```python
 import sys
-sys.path.insert(0, os.path.expanduser('~/.hermes/skills/agentmail/agentmail/scripts'))
+sys.path.insert(0, '/var~.hermes/skills/agentmail/agentmail/scripts')
 from agentmail_helper import get_client
 
 stories = fetch_hn_stories(limit=10)
@@ -137,8 +137,8 @@ text_body = format_stories_as_text(stories)
 
 client = get_client()
 client.inboxes.messages.send(
-    inbox_id='your-agent@agentmail.to',
-    to='your-email@example.com',
+    inbox_id='you@example.com',
+    to='you@example.com',
     subject='Weekly HackerNews Top 10',
     text=text_body,
     html=html_body

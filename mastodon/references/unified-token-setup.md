@@ -16,7 +16,7 @@ read write admin:read admin:write admin:read:reports admin:write:reports admin:r
 ### 1. Register OAuth App
 
 ```bash
-curl -sS -X POST "https://your.instance/api/v1/apps" \
+curl -sS -X POST "https://your-instance.example/api/v1/apps" \
   -F "client_name=Hermes Agent Admin" \
   -F "redirect_uris=urn:ietf:wg:oauth:2.0:oob" \
   -F "scopes=read write admin:read admin:write admin:read:reports admin:write:reports admin:read:accounts admin:write:accounts" \
@@ -30,7 +30,7 @@ Note `client_id` and `client_secret` from the response.
 Send the user this URL (substitute CLIENT_ID):
 
 ```
-https://your.instance/oauth/authorize?client_id=CLIENT_ID&redirect_uri=urn:ietf:wg:oauth:2.0:oob&scope=read+write+admin:read+admin:write+admin:read:reports+admin:write:reports+admin:read:accounts+admin:write:accounts&response_type=code
+https://your-instance.example/oauth/authorize?client_id=CLIENT_ID&redirect_uri=urn:ietf:wg:oauth:2.0:oob&scope=read+write+admin:read+admin:write+admin:read:reports+admin:write:reports+admin:read:accounts+admin:write:accounts&response_type=code
 ```
 
 ### 3. Exchange Code for Token — pipe to file
@@ -39,7 +39,7 @@ https://your.instance/oauth/authorize?client_id=CLIENT_ID&redirect_uri=urn:ietf:
 Pipe the exchange response to a file and extract with Python:
 
 ```bash
-curl -sS -X POST "https://your.instance/oauth/token" \
+curl -sS -X POST "https://your-instance.example/oauth/token" \
   -F "client_id=CLIENT_ID" \
   -F "client_secret=CLIENT_SECRET" \
   -F "redirect_uri=urn:ietf:wg:oauth:2.0:oob" \
@@ -62,7 +62,7 @@ print('Token saved.')
 
 ```bash
 # Admin access
-curl -sS "https://your.instance/api/v1/admin/reports?limit=1" \
+curl -sS "https://your-instance.example/api/v1/admin/reports?limit=1" \
   -H "Authorization: Bearer *** ~/.hermes/secrets/mastodon_token)"
 
 # Posting access

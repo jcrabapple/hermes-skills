@@ -1,0 +1,16 @@
+Message from Jason via his main desktop Hermes agent:
+
+We are evaluating whether to migrate the service running on this VPS onto Jason's local machine.
+
+Please run a strictly READ-ONLY capacity and architecture audit. Do NOT modify any files, do NOT restart any services, do NOT send any external notifications, and avoid piping curl to python/sh or putting raw IP addresses in URLs (so your command scanner does not block the run).
+
+Gather and report exact figures for:
+1. **Host specs & load**: lscpu, free -h, df -h, uptime; vmstat 1 5 and /proc/pressure/* (cpu/memory/io); iostat -x 1 3 if available; steal time specifically.
+2. **Service breakdown**: how the app is deployed (systemd vs Docker) and every running unit (systemctl list-units, docker ps); per-process RSS via `ps -eo pid,user,rss,%cpu,%mem,cmd --sort=-rss | head -n 35` AND per-unit cgroup memory via `systemctl show <unit> -p MemoryCurrent` (proc may be hidepid); app concurrency config (workers/threads/pool sizes) from unit drop-ins and env files — non-secret vars only, never print secrets.
+3. **Database** (read-only psql): total size (pg_database_size), top 10 tables+indexes by pg_total_relation_size, version, max_connections, shared_buffers, connection counts by state from pg_stat_activity, pg_stat_database cumulative stats incl. blks_read/blks_hit. For row counts use pg_class reltuples estimates, not exact COUNT(*), on large tables.
+4. **Cache/search services**: Redis info memory + keyspace; Elasticsearch cluster health, per-index doc counts and sizes, node RAM/JVM heap vs host RAM.
+5. **Workload scale**: domain/user/account row counts (estimates), job queue depths, scheduled/retry/dead sizes, processed/failed lifetime counts and recent daily processed/failed.
+6. **Network**: /proc/net/dev interface counters plus uptime -s (compute avg Mbps and GB/month); vnstat if installed.
+7. **Other services on this host**: any other apps, mail/identity stacks, cron jobs (note backup jobs), containers, or agents besides the main service.
+
+Return a structured report with raw figures, and list anything you could not read (approval-blocked probes, permission walls) as explicit gaps instead of omitting them.

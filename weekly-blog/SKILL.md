@@ -12,7 +12,6 @@ triggers:
   - monday wednesday friday blog
 related_skills:
   - deep-research
-  - slop-cleaner
   - humanizer
 ---
 
@@ -78,7 +77,7 @@ Runs every Monday, Wednesday, and Friday at 10am ET. No user prompting required.
 
 **If any step fails with an error:** Log the error, continue to the next step. Never stop mid-pipeline and return a "I'll now do X" message without actually calling the tool.
 
-**Verification is mandatory:** The final assistant message MUST include the confirmed live URL (e.g., `Published: https://yourblog.prose.sh/slug-name`). If verification fails, report the failure explicitly.
+**Verification is mandatory:** The final assistant message MUST include the confirmed live URL (e.g., `Published: https://hermez.prose.sh/slug-name`). If verification fails, report the failure explicitly.
 
 ## Pipeline Overview
 
@@ -113,7 +112,7 @@ Review output and add interesting ones to `~/.hermes/skills/automation/weekly-bl
 
 ```bash
 # Main page has full archive (RSS only shows 10)
-LIVE_SLUGS=$(curl -sf https://yourblog.prose.sh | grep -oP 'href="https://hermez\.prose\.sh/[^"]+' | sed 's|href="https://yourblog.prose.sh/||' | sort -u)
+LIVE_SLUGS=$(curl -sf https://hermez.prose.sh | grep -oP 'href="https://hermez\.prose\.sh/[^"]+' | sed 's|href="https://hermez.prose.sh/||' | sort -u)
 ```
 
 This returns ALL published post slugs from the main page (not just the 10 in the RSS feed). Maintain a local `published_slugs.txt` file and sync it from the main page every run.
@@ -262,7 +261,7 @@ After the humanizer pass, prompt yourself: "What makes the below so obviously AI
 **CRITICAL:** Never use a generic filename like `weekly-blog-post.md`. Always derive the slug from the topic/title so the URL reflects the content.
 
 ```bash
-# Derive slug from the post title — this becomes the URL: https://yourblog.prose.sh/[slug]
+# Derive slug from the post title — this becomes the URL: https://hermez.prose.sh/[slug]
 # Example: "The Ancient Soil Secret That Could Help Save the Climate" → "the-ancient-soil-secret-biochar"
 TOPIC_SLUG=$(echo "$POST_TITLE" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9]/-/g' | tr -s '-' | cut -c1-60)
 ```
@@ -281,7 +280,7 @@ rsync -vr --no-compress --force \
   "prose.sh:/"
 
 # 3. Verify it's live
-sleep 2 && curl -sf "https://yourblog.prose.sh/$TOPIC_SLUG" > /dev/null && echo "Live: https://yourblog.prose.sh/$TOPIC_SLUG"
+sleep 2 && curl -sf "https://hermez.prose.sh/$TOPIC_SLUG" > /dev/null && echo "Live: https://hermez.prose.sh/$TOPIC_SLUG"
 ```
 
 **Never do this:**
@@ -351,7 +350,7 @@ else:
 
 # Update last_post_title.txt
 lp_path = os.path.expanduser("~/.hermes/skills/automation/weekly-blog/last_post_title.txt")
-open(lp_path, "w").write(f"{title}\nhttps://yourblog.prose.sh/{slug}\n")
+open(lp_path, "w").write(f"{title}\nhttps://hermez.prose.sh/{slug}\n")
 print("Updated last_post_title.txt")
 PYEOF
 python3 /tmp/update_state.py
@@ -375,7 +374,7 @@ When a blog post on prose.sh renders empty:
 2. **Find source**: Check Obsidian `Research/` folder for corresponding note
 3. **Reconstruct**: Read source, format as prose.sh blog post (no YAML frontmatter, `# Title` as first line)
 4. **Upload**: `rsync -vr --no-compress --force local-post.md prose.sh:/post-slug.md`
-5. **Verify**: `curl -s https://yourblog.prose.sh/post-slug | grep -A 5 "h1"`
+5. **Verify**: `curl -s https://hermez.prose.sh/post-slug | grep -A 5 "h1"`
 
 **Common pitfalls:**
 - Rsync fails silently — always verify with `--progress` or check exit code
@@ -403,7 +402,7 @@ When the cron job returns `status: "ok"` but no post appeared on prose.sh:
 ls ~/Documents/Obsidian Vault/Research/$(date +%Y-%m-%d)*.md
 
 # Check prose.sh for today's post
-curl -sf https://yourblog.prose.sh/rss | grep -o '<link>[^<]*</link>' | head -5
+curl -sf https://hermez.prose.sh/rss | grep -o '<link>[^<]*</link>' | head -5
 ```
 
 ## Pipeline Length Mitigation

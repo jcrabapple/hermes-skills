@@ -44,7 +44,7 @@ Weekly stock scan using multiple data sources to identify investment opportuniti
 The weekly scan runs as a `no_agent=True` script-only cron job — no LLM is involved. The script (`~/.hermes/scripts/weekly_stock_scan.py`) runs the full pipeline: scan → format → email via AgentMail.
 
 - **Schedule:** Sunday noon ET (`0 16 * * 0` in UTC = 16:00 UTC = 12:00 ET)
-- **Delivery:** Telegram (summary) + email (full HTML report)
+- **Delivery:** Telegram (summary) + email to you@example.com (full HTML report)
 - **Model:** None (script-only, `no_agent=True`)
 
 **For ad-hoc scans** (user asks "scan for stocks now"):
@@ -135,6 +135,23 @@ def get_finnhub_metrics(symbol):
 10. **SKILL.md code drifts from the running script** — The cron job runs `~/.hermes/scripts/weekly_stock_scan.py` as `no_agent=True`. The SKILL.md contains a reference copy of the key functions, but the script is the source of truth. When fixing bugs, edit the script first, then update the SKILL.md reference copy. The June 2026 review found the SKILL.md had a broken `previousClose` code example that the script also had — both needed fixing. Always check both files when modifying logic.
 
 11. **Silent failures in bare `except` blocks** — The script uses bare `except Exception: pass` in several places. This means broken API fields (like `previousClose` returning `None`) fail silently and produce `0` or empty values rather than errors. When debugging "everything shows 0" issues, check each `except` block for swallowed errors.
+
+## Jev Content Gate (Sep 2026)
+
+Before email/cron output, the qualifying list passes through `jev_content_gate.gate()`
+(`~/.hermes/scripts/jev_content_gate.py`) — a typed SEND/SKIP decision to Jev via the
+hermes-jev plugin client (~250ms, ~$0.0005).
+
+- **SKIP = silent exit 0**: no email, empty stdout → the no-agent cron delivers nothing.
+  This is why all progress prints go to **stderr** — stdout is delivery-only.
+- **Fail-open**: gate error, disabled gate, or SKIP probability < 0.6 → SEND.
+- **Calibration**: judge by what MOVED or is trending — the curated roster is static
+  week to week, and a static roster is exactly the quiet week the gate exists to skip.
+- **Jev quirk**: `confidence` in the response is NOT the answer probability; use
+  `probabilities` (argmax) for thresholds. Observed: strong week 0.84 SEND, static
+  week ~0.5 coin-flip → SEND, stale content 0.97 SKIP.
+- **Test override**: `JEV_GATE_FORCE=SKIP python3 weekly_stock_scan.py` (no email sent).
+- Log: `~/.hermes/jev/content-gate.jsonl`. Disable: `JEV_GATE=off`.
 
 ## Portfolio Tracking
 

@@ -78,6 +78,19 @@ The `OPENROUTER_API_KEY` environment variable must be set. It's available in the
      two passes is free signal — findings that flip between passes are weak, findings
      stable across passes deserve priority verification.
 
+6. **Frontend UX review pattern (proven 2026-10-11, Phosphor, SvelteKit 3).** 6 parallel batches of
+   28-55K chars (line-numbered Svelte source grouped by feature area), system prompt with a WCAG/mobile/
+   UX-flow/no-JS rubric and the framework facts the model would otherwise flag as errors (SvelteKit 3:
+   `refreshAll` exists, `#lib` alias, `$app/stores` removed). With those facts pinned, precision was
+   high: ~51 of 55 findings were real, and it caught bugs every test had missed (popover menu
+   rendered off-screen, split checkboxes outside their form, `[data-x]` matching "false"). All six
+   calls finished in ~1 minute with `max_tokens` 40000 + `reasoning.max_tokens` 14000.
+   Still verify each HIGH against the running app (DOM rects / SSR HTML) before dispatching fixes,
+   and re-check fixes in a real browser: the menu fix landed correctly positioned but exposed that
+   its items were never styled (15px-tall inline links), which only a rect check showed.
+   Write Playwright locators by role + accessible name: `getByRole('dialog', { name })` failing
+   revealed that no dialog in the app had an accessible name.
+
 5. **Response parsing.** The response is JSON. Extract the content with:
    ```bash
    ... | python3 -c "import sys,json; print(json.load(sys.stdin)['choices'][0]['message']['content'])"

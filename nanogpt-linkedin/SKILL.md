@@ -83,8 +83,9 @@ Billed through NanoGPT. Some profiles return empty items (very locked-down profi
 
 ## Pitfalls
 
-See `references/api-response-schema.md` for the full response structure, billing object, and tested profile behaviors.
+## Pitfalls
 
+- **`profileUrls` not `startUrls`** — Unlike most NanoGPT scrapers (Google Maps, Reddit, Facebook Ads) which accept `startUrls`, this endpoint ONLY accepts `profileUrls`. Sending `startUrls` returns HTTP 400 "Provide at least one LinkedIn profile URL."
 - Very locked-down or private profiles may return empty items (0 results) but still incur the base Apify actor start cost
 - Scraping runs on NanoGPT's infrastructure — wait time depends on job queue (30-80s typical)
 - Only supports profile scraping currently (no posts, search, or company endpoints)

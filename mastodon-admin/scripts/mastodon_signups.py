@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Mastodon signup approval assistant for your.instance.
+"""Mastodon signup approval assistant for your-instance.example.
 
 Fetches pending account registrations, classifies them based on whether
 the invite request mentions a DMV-area location, auto-rejects clear spam,
-auto-approves DMV-area applicants, and escalates borderline cases to the user.
+auto-approves DMV-area applicants, and escalates borderline cases to Jason.
 
 DMV area = Maryland, Virginia, Washington DC, and nearby areas.
 
@@ -11,6 +11,7 @@ Exit codes: always 0 (never blocks the cron job)
 Output: JSON on stdout
 """
 
+import ipaddress
 import json
 import os
 import re
@@ -40,7 +41,16 @@ TOR_BULK_EXIT_URL = "https://check.torproject.org/torbulkexitlist"
 # auto-reject a real neighbor.
 TOR_CACHE_MAX_AGE_HOURS = 36
 
-INSTANCE = "your.instance"
+# Confirmed hosting ranges. Like Tor, a datacenter IP is only a rejection
+# signal when the request has no DMV connection; local users on VPNs or
+# self-hosted setups still follow the normal DMV approval path.
+# ARIN NET-67-227-0-0-1 (Colocation America), confirmed for riley4855 on
+# 2026-10-28 after a clean-sounding generic invite arrived from this range.
+DATACENTER_NETWORKS = (
+    (ipaddress.ip_network("67.227.0.0/17"), "Colocation America"),
+)
+
+INSTANCE = "your-instance.example"
 API_BASE = f"https://{INSTANCE}/api/v1"
 TOKEN_FILE = os.path.expanduser("~/.hermes/secrets/mastodon_token")
 
@@ -189,6 +199,8 @@ SPAM_PHRASES = [
     r'engage\s+with\s+(like-minded|others)',
     r'looking\s+for\s+a\s+place\s+to',
     r'connect\s+with\s+like\s*-?\s*minded',
+    # Deliverability-probe style templated invites (2026-10-28 ring: 4x identical text)
+    r'personal\s+account\s+for\s+reading\s+timelines',
     # Mastodon follower-farming / self-promotion patterns
     r'boosts?\s+(are\s+)?appreciated',
     r'please\s+boost',
@@ -204,6 +216,16 @@ SPAM_PHRASES = [
     # C-suite / executive self-promotion (no DMV connection)
     r'\bCEO\s+(of|at)\b',
     r'\bhead\s+of\b',
+    # Deliverability-probe spam ring (2026-09-08): bp-prefixed usernames from
+    # the same IP, invite text literally "Automated protocol deliverability probe"
+    r'automated\s+protocol\s+deliverability\s+probe',
+    # "Developer interested in fediverse/decentralized" template ring (2026-10-02):
+    # shared base Gmail with plus-tag variants, random usernames, verbatim invites
+    r"i'?m\s+a\s+developer\s+interested\s+in\s+(the\s+)?(fediverse|decentralized\s+platforms)",
+    r'developer\s+interested\s+in\s+decentralized\s+platforms',
+    # Generic developer template reused by rejected riley4855 and alex5593
+    # (2026-10-28/29); verbatim recurrence is the spam signal.
+    r'i\s+am\s+a\s+developer\s+interested\s+in\s+tech\s+discussions\s+and\s+open\s+source\s+communities',
 ]
 
 SPAM_TOPICS = [
@@ -220,6 +242,11 @@ SPAM_TOPICS = [
 NON_DMV_LOCATIONS = [
     # International
     r'\bunited\s+kingdom\b', r'\blondon\b', r'\bscotland\b', r'\bglasgow\b',
+    # 'england' added 2026-10: 'Salisbury, England' escalated because Salisbury MD
+    # matched as a DMV city. UK countries/cities that don't collide with US places.
+    # Excluded deliberately: birmingham (AL), bristol (VA/TN), newport (Wales vs RI).
+    r'\bengland\b', r'\bbritain\b', r'\bwales\b', r'\bireland\b',
+    r'\bdublin\b', r'\bedinburgh\b', r'\bmanchester\b', r'\bleeds\b',
     r'\bgermany\b', r'\bbrazil\b', r'\bindia\b', r'\bnigeria\b', r'\bpakistan\b',
     r'\bphilippines\b', r'\bjapan\b', r'\baustralia\b', r'\bnew\s+zealand\b',
     r'\bwight\b', r'\blanguedoc\b', r'\baotearoa\b', r'\bwellington\b',
@@ -227,6 +254,15 @@ NON_DMV_LOCATIONS = [
     r'\blagos\b', r'\bkenya\b', r'\bnairobi\b',
     r'\bdubai\b', r'\bsydney\b', r'\bmelbourne\b',
     r'\btoronto\b', r'\bontario\b', r'\bcanada\b',
+    # Latin America (2026-10: 'Bolivia (Plurinational State of)' LLM-persona
+    # bot escalated). Excluded: chile (chile peppers), puerto rico (US
+    # citizens live in the DMV).
+    r'\bbolivia\b', r'\bargentina\b', r'\bperu\b', r'\becuador\b',
+    r'\bcolombia\b', r'\bvenezuela\b', r'\buruguay\b', r'\bparaguay\b',
+    r'\bmexico\b', r'\bguatemala\b', r'\bhonduras\b', r'\bnicaragua\b',
+    r'\bpanama\b', r'\bcuba\b', r'\bjamaica\b', r'\bhaiti\b',
+    r'\bguyana\b', r'\bsuriname\b', r'\bbelize\b', r'\bel\s+salvador\b',
+    r'\bdominican\s+republic\b',
     # US states outside DMV area (two-letter codes live in
     # NON_DMV_ABBREVIATIONS below — never as lowercase patterns here)
     r'\bcalifornia\b', r'\bcali\b', r'\blos\s+angeles\b',
@@ -281,12 +317,26 @@ NON_DMV_LOCATIONS = [
     r'\bsouth\s+dakota\b', r'\bnorth\s+dakota\b',
 ]
 
+# Country-level non-DMV places that OVERRIDE a coincidental DMV city match.
+# 'Salisbury, England' used to auto-approve because Salisbury MD is a DMV city
+# and the DMV-approve check ran first. Only unambiguous country names here —
+# no cities that collide with US places (london KY/OH, melbourne FL,
+# wellington FL, toronto OH, ontario OR, sydney is also a name, dublin CA/OH).
+INTERNATIONAL_NON_DMV = [
+    r'\bengland\b', r'\bbritain\b', r'\bunited\s+kingdom\b',
+    r'\bscotland\b', r'\bwales\b', r'\bireland\b',
+    r'\bgermany\b', r'\bfrance\b', r'\bspain\b', r'\bitaly\b',
+    r'\bbrazil\b', r'\bindia\b', r'\bnigeria\b', r'\bpakistan\b',
+    r'\bphilippines\b', r'\bjapan\b', r'\bchina\b', r'\bkorea\b',
+    r'\baustralia\b', r'\bvietnam\b', r'\bkenya\b', r'\bdubai\b',
+]
+
 # Two-letter state/country codes that are NOT common English words. Matched
 # UPPERCASE-only against the original invite text, so "Austin, TX" rejects
 # but "it's ok" / "coffee or tea" / "email me" never match. Codes that double
 # as everyday words — in, ok, or, me, hi, la, ma, mo, oh, co, ms, id — are
 # deliberately ABSENT: a false negative is cheap (the account escalates to
-# the user or gets caught by another signal), a false rejection loses a real
+# Jason or gets caught by another signal), a false rejection loses a real
 # neighbor. Added 2026-08-04 after "hejzul" was mis-flagged "Non-DMV: in, ok"
 # for the English words in "ok, not in the profile".
 NON_DMV_ABBREVIATIONS = [
@@ -299,6 +349,16 @@ NON_DMV_ABBREVIATIONS = [
 ]
 
 SPAM_EMAIL_DOMAINS = {
+    # Throwaway domains that kept escalating before making the upstream list
+    # (2026-10-06): haveship.com (@calton), deepora.store (@gag_yfog),
+    # tuluyen.site (@dydij, Swedish bot), aozoratech.site (Tor bot, Sep),
+    # pickmemail.com (@zofavyguf_j, fic-writer persona bot).
+    'haveship.com', 'deepora.store', 'tuluyen.site', 'aozoratech.site',
+    'pickmemail.com',
+    # YouTube-ripper service domain used by the LLM-persona bot generator
+    # (2026-10-10, xhgvwr4512@videosave.me). .me is NOT a cheap TLD in
+    # general — only this specific domain.
+    'videosave.me',
     'tmail.lt', 'tmail.com', 'ssanphone.me', 'thiefness.com', 'paratrabajar.xyz',
     'groklan.com', 'tmpmail.net', 'guerrillamail.com', 'mailinator.com',
     'tempmail.net', 'throwaway.email', 'getnada.com', 'temp-mail.org',
@@ -311,7 +371,7 @@ SPAM_EMAIL_DOMAINS = {
     'free.nf', 'spammail.free.nf', 'cc.spammail.free.nf',
     # Anonymous/disposable domains seen in the wild
     'onionmail.org', '2mail.co', 'sontunca.com', 'mail2tor.co', 'choigi.com',
-    # tmailor.com-family disposable (seen 2026-08-03: miocmk@<disposable-domain>, Tor exit IP)
+    # tmailor.com-family disposable (seen 2026-08-03: miocmk@benphim.com, Tor exit IP)
     'benphim.com', 'benphim.net',
     # .money TLD throwaway subdomains (seen 2026-07-09: sphinx.launders.money)
     'sphinx.launders.money',
@@ -338,7 +398,7 @@ SPAM_EMAIL_DOMAIN_SUBSTRINGS = [
     'pbhak',
 ]
 
-ADMIN_ACCOUNT_ID = "your-account-id"
+ADMIN_ACCOUNT_ID = "109423669136029020"
 
 # Cache the disposable domain set so we only load once per run
 _disposable_domains_cache = None
@@ -412,7 +472,7 @@ def fetch_live_tor_exits():
     try:
         req = urllib.request.Request(
             TOR_BULK_EXIT_URL,
-            headers={"User-Agent": "hermes-mastodon-admin/1.0"},
+            headers={"User-Agent": "Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0"},
         )
         with urllib.request.urlopen(req, timeout=20) as resp:
             body = resp.read().decode("utf-8", "replace")
@@ -441,6 +501,19 @@ def account_ips(account):
         if ip and ip not in ips:
             ips.append(ip)
     return ips
+
+
+def datacenter_ip(account):
+    """Return (provider, ip) for a confirmed hosting range, else (None, None)."""
+    for ip in account_ips(account):
+        try:
+            address = ipaddress.ip_address(ip)
+        except ValueError:
+            continue
+        for network, provider in DATACENTER_NETWORKS:
+            if address in network:
+                return provider, ip
+    return None, None
 
 
 def tor_exit_status(account):
@@ -472,32 +545,32 @@ def load_token():
 
 
 def api_request(endpoint, method="GET", fields=None):
+    """Make an API request via curl.
+
+    Cloudflare error 1010 blocks Python's urllib TLS fingerprint even with a
+    browser User-Agent. Curl's TLS stack passes the same bot check.
+    """
+    import subprocess
+
     url = f"{API_BASE}/{endpoint}"
     token = load_token()
-    headers = {"Authorization": f"Bearer {token}"}
-
+    cmd = ["curl", "-sS", "--max-time", "45", "-w", "\n%{http_code}",
+           "-X", method, "-H", f"Authorization: Bearer {token}",
+           "-H", "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0"]
     if fields:
-        boundary = uuid.uuid4().hex
-        body = b""
         for key, value in fields:
-            body += f"--{boundary}\r\n".encode()
-            body += f'Content-Disposition: form-data; name="{key}"\r\n\r\n'.encode()
-            body += f"{value}\r\n".encode()
-        body += f"--{boundary}--\r\n".encode()
-        headers["Content-Type"] = f"multipart/form-data; boundary={boundary}"
-        req = urllib.request.Request(url, data=body, headers=headers, method=method)
-    else:
-        req = urllib.request.Request(url, headers=headers, method=method)
+            cmd += ["--form-string", f"{key}={value}"]  # --form-string: literal value; -F would treat a leading @ (mention) as a file upload
+    cmd.append(url)
 
     try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            return json.loads(resp.read().decode()), resp.status
-    except urllib.error.HTTPError as e:
-        error_body = e.read().decode()
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+        body, separator, code = proc.stdout.rpartition("\n")
+        if not separator or not code.strip().isdigit():
+            return {"error": proc.stderr.strip() or proc.stdout[:500]}, 0
         try:
-            return json.loads(error_body), e.code
+            return json.loads(body), int(code)
         except json.JSONDecodeError:
-            return {"error": error_body[:500]}, e.code
+            return {"error": body[:500]}, int(code)
     except Exception as e:
         return {"error": str(e)}, 0
 
@@ -518,6 +591,88 @@ def find_matches(text, patterns, case_sensitive=False):
             if clean not in matches:
                 matches.append(clean)
     return matches
+
+
+def _looks_like_keyboard_mash(text):
+    """True when text looks like keyboard mash rather than human language.
+
+    Deliberately conservative and only ever used in combination (username AND
+    invite text must both be mash), so one quirky token can never reject a
+    real person. Signals: no vowels at all, a 5+ consonant run, a short
+    fragment repeated to fill the string ('ghfghfgh'), or a 4+ sequential run
+    along a keyboard row ('fghj', 'wert').
+    """
+    s = re.sub(r"[^a-z]", "", text.lower())
+    if len(s) < 6:
+        return False
+    if not (set(s) & set("aeiouy")):
+        return True
+    if re.search(r"[^aeiouy]{5,}", s):
+        return True
+    for period in range(1, len(s) // 2 + 1):
+        if len(s) % period == 0 and s[:period] * (len(s) // period) == s:
+            return True
+    for row in ("qwertyuiop", "asdfghjkl", "zxcvbnm"):
+        for i in range(len(row) - 3):
+            if row[i : i + 4] in s:
+                return True
+    return False
+
+
+def _looks_like_bot_email(username, email):
+    """Mechanically-generated email fingerprint (2026-10, four confirmed rejects).
+
+    Reject when the email is machine-shaped in BOTH parts:
+      A) local-part is exactly the requested username + 2+ digits
+         (same generator seed), AND the domain is either a cheap-TLD
+         throwaway (thilaixe.online, deepora.store) or brand-impersonation
+         (vssyoutube.com); OR
+      B) local-part is random consonant junk (no vowels / <15% vowels,
+         6+ chars with digits) at a cheap-TLD domain.
+    Real people's addresses on real providers (gmail, icloud, university,
+    corporate) don't match: their local parts rarely equal the requested
+    username, and their domains never sit on cheap TLDs. Only ever called
+    after every DMV/username signal has failed, so a genuine local with any
+    location mention is untouched.
+    """
+    CHEAP_TLDS = (
+        ".site", ".online", ".store", ".tech", ".xyz", ".top", ".icu",
+        ".club", ".fun", ".shop", ".buzz", ".cfd", ".sbs", ".live", ".rest",
+    )
+    BRANDS = ("youtube", "google", "facebook", "amazon", "netflix",
+              "microsoft", "instagram", "tiktok", "apple", "twitter")
+    if "@" not in (email or ""):
+        return False
+    local, _, domain = email.rpartition("@")
+    domain_l = domain.lower()
+    local_l = local.lower()
+    user_l = (username or "").lower()
+    cheap = any(domain_l.endswith(t) for t in CHEAP_TLDS)
+    brand_spoof = any(b in domain_l for b in BRANDS) and domain_l not in (
+        "youtube.com", "googlemail.com", "google.com",
+    )
+
+    # A: username+digits local part on a throwaway or spoofed domain
+    if user_l and local_l.startswith(user_l) and re.fullmatch(
+            re.escape(user_l) + r"\d{2,}", local_l):
+        if cheap or brand_spoof:
+            return True
+
+    # B: random junk local part at a cheap TLD — either no vowels at all,
+    # or the classic generator pattern "letters + 3 or more trailing digits"
+    # (pnsooc9103, ljbksf5816, lvipbl9386).
+    if cheap and len(local_l) >= 6:
+        vowels = sum(1 for c in local_l if c in "aeiouy")
+        if vowels == 0 or re.fullmatch(r"[a-z]{3,12}\d{3,}", local_l):
+            return True
+
+    # C: brand-impersonation domain alone — vssyoutube.com burned us twice
+    # (lvipbl9386, ppzzdu8703) with different local parts. No real address
+    # lives at a lookalike of a major brand; the real domains are excluded
+    # in brand_spoof above.
+    if brand_spoof:
+        return True
+    return False
 
 
 def classify_account(account):
@@ -561,13 +716,38 @@ def classify_account(account):
     # Tor exit screening. A Tor signup that DOES claim a DMV connection (invite
     # text or username) goes to a human instead of being auto-approved or
     # auto-rejected, so a privacy-conscious local is never silently dropped.
+    # EXCEPTION: an explicit non-DMV location wins over the DMV signal —
+    # 'Salisbury, England' over Tor must reject, not escalate, even though
+    # Salisbury MD is on the DMV city list.
     tor_state, tor_ip = tor_exit_status(account)
+    if tor_state in ("confirmed", "unverified") and non_dmv_matches:
+        if tor_state == "confirmed":
+            return {
+                "action": "reject",
+                "reason": f"Non-DMV location: {', '.join(non_dmv_matches[:2])} (Tor exit IP {tor_ip})",
+            }
+        return {
+            "action": "reject",
+            "reason": f"Non-DMV location: {', '.join(non_dmv_matches[:2])} (cached Tor list stale)",
+        }
     if tor_state in ("confirmed", "unverified") and (dmv_matches or username_dmv_matches):
         signal = ", ".join((dmv_matches + username_dmv_matches)[:2])
         stale = "" if tor_state == "confirmed" else " (cached list stale, unverified)"
         return {
             "action": "escalate",
             "reason": f"Tor exit IP {tor_ip}{stale} but claims DMV connection: {signal}",
+        }
+
+    # Explicit foreign country overrides a coincidental DMV city match:
+    # 'Salisbury, England' must reject even though Salisbury MD is on the
+    # DMV city list. Runs BEFORE the DMV approve. US non-DMV places are not
+    # in this set, so relocation stories ('moving from Chicago to Arlington')
+    # keep the normal approve path.
+    intl_matches = find_matches(text_lower, INTERNATIONAL_NON_DMV)
+    if intl_matches and (dmv_matches or username_dmv_matches):
+        return {
+            "action": "reject",
+            "reason": f"Non-DMV location: {', '.join(intl_matches[:2])}",
         }
 
     # Primary: invite text mentions a DMV location.
@@ -608,6 +788,34 @@ def classify_account(account):
     # disposable email all checked above).
     if username_dmv_matches:
         return {"action": "approve", "reason": f"DMV location in username: {', '.join(username_dmv_matches[:2])}"}
+
+    # Confirmed datacenter range plus no DMV connection in either invite text
+    # or username. This fires only after all location and spam checks, so the
+    # hosting IP alone never rejects a genuine local signup.
+    datacenter_provider, datacenter_ip_address = datacenter_ip(account)
+    if datacenter_provider:
+        return {
+            "action": "reject",
+            "reason": f"Datacenter signup from {datacenter_provider} IP {datacenter_ip_address}, no DMV connection",
+        }
+
+    # Mechanical-bot email fingerprint: username+digits local part on a
+    # throwaway/brand-spoof domain, or random junk local part at a cheap TLD.
+    # Four confirmed rejects before codifying (pfibhg, gag_yfog, lvipbl, BiqIraf-adjacent).
+    if _looks_like_bot_email(username, email):
+        return {
+            "action": "reject",
+            "reason": "Mechanical bot email fingerprint (username+junk pattern)",
+        }
+
+    # Gibberish reject: mash username AND mash invite text together is a
+    # machine-generated signup (e.g. 'ghfghfgh' / 'fdfdfdfhgjhgopmlm'). Both
+    # must be mash, so a single odd token never rejects a real person.
+    if _looks_like_keyboard_mash(username) and _looks_like_keyboard_mash(invite_request):
+        return {
+            "action": "reject",
+            "reason": "Gibberish username and invite request (keyboard mash)",
+        }
 
     return {"action": "escalate", "reason": "No DMV area mentioned, no clear spam indicators"}
 
@@ -766,7 +974,7 @@ def main():
                 "email": email, "invite_request": invite_request[:300],
                 "ip": ip, "created_at": created_at,
                 "action": "escalated", "reason": decision["reason"],
-                "admin_url": f"https://your.instance/admin/accounts/{account_id}",
+                "admin_url": f"https://your-instance.example/admin/accounts/{account_id}",
             })
 
     print(json.dumps({

@@ -155,7 +155,11 @@ Tell them what you created in plain prose, naming the actual profiles you used:
 
 **Parallel implementation + validation:** one implementer card makes the change while one explorer/researcher card verifies config, docs, or source mapping. A reviewer card can depend on both. Do not make the implementer own unrelated verification just because the user mentioned both in one sentence.
 
-**Pipeline with gates:** `planner → implementer → reviewer`. Each stage's `parents=[previous_task]`. Reviewer blocks or completes; if reviewer blocks, the operator unblocks with feedback and respawns.
+**Pipeline with gates:** `planner → implementer → reviewer`. Each stage's `parents=[previous_task]`. The implementer hands off with `kanban_request_review`; the reviewer approves with `kanban_complete` or returns work with `kanban_request_changes`. Do not model review as a block followed by an operator unblock; that is the legacy path and it stalls children that wait on the card.
+
+**Blind lane reviews: use an unlinked packet card, not the implementer's card.** A reviewer card that is a child of (or reuses) the implementer card receives the implementer's handoff/summary in its worker context and stops being blind. Create a review packet dir under a git-excluded planning path containing `PROMPT.md` (original acceptance criteria, required review order, output format, "read only this packet"), `change.diff`, and copies of the changed files plus a few unchanged reference files; create the reviewer card with `workspace_kind="dir"` on that packet dir and no parent link. For fix rounds, build a fresh neutral delta packet: raw diff plus a neutral description of what the revision now does, never the prior findings/verdict. Then route fixes to a separate coder card (binding triage file, not "fix all findings") and re-review from a new packet.
+
+**Goal-mode review-handoff deadlock:** do not use `goal_mode=True` on an implementation card whose acceptance criteria require it to `kanban_request_review` and receive approval. The goal judge can reject both the review transition and completion because no reviewer verdict exists yet, while the verdict can only arrive after that transition. Use a classic non-goal implementation card for that loop, or use separate non-goal implementation and review cards. Recovery: leave the blocked implementation card intact, create an independent read-only reviewer card with the original criteria and raw evidence, then complete the implementation card after the reviewer returns a verdict. Route any findings back to the implementer as usual.
 
 **Same-profile queue:** N tasks, all assigned to the same profile, no dependencies between them. Dispatcher serializes — that profile processes them in priority order, accumulating experience in its own memory.
 
@@ -181,12 +185,12 @@ Tell them what you created in plain prose, naming the actual profiles you used:
 
 **Concurrent worker husky/lint conflicts.** When multiple kanban workers share a `dir:<path>` workspace and one completes while others are still writing, the completing worker's commit can be blocked by lint errors (husky pre-commit hooks, eslint, prettier) from the *other* workers' in-flight files. The fix: review the completed worker's code carefully, confirm it's clean, then `git commit --no-verify` to bypass the hook. The other workers will fix their own lint errors when they complete. Don't let in-flight noise block a reviewed-and-approved commit.
 
-**Review-and-commit workflow for blocked tasks.** When a worker blocks with `review-required`, the review cycle is:
+**Review-and-commit workflow for cards awaiting review.** When a card sits in `review` (or on an older board, blocks with `review-required`), the review cycle is:
 1. `hermes kanban show <id>` — read the summary and latest comment for what the worker did
 2. Review the actual diff (e.g., `git diff --stat` then read key files)
 3. If a small fix is needed (typo, type error), apply it yourself rather than re-running the whole task
 4. Commit the changes
-5. `hermes kanban unblock <id>` to promote the task — or create a new linked task if the changes need significant rework
+5. On a `review`-column card: `kanban_complete` to approve (releases dependents) or `kanban_request_changes` to send it back to the implementer. On a legacy `blocked` card: `hermes kanban unblock <id>` to promote it. Create a new linked task instead when the changes need significant rework.
 
 If the user says "review and commit if it looks good," the agent should do steps 1-5 directly. If the user wants to review themselves, just show the `hermes kanban show` output and the diff summary.
 
@@ -212,6 +216,46 @@ If the user says "review and commit if it looks good," the agent should do steps
 **Mastodon API `instance.uri` missing protocol.** When reviewing Mastodon client code, check that OAuth redirect URLs use a normalized URL (with `https://` prefix), not the raw `instance.uri` field from `GET /api/v1/instance` (which returns just the domain without protocol). This causes `"Failed to construct 'URL': Invalid URL"` at runtime.
 
 **Exclude test files from app-level type-checking.** E2E test files (Playwright `.spec.ts`) use fixture types that app-level type-checkers (svelte-check, tsc with app tsconfig) can't resolve. Add `"exclude": ["tests/**", "coverage/**"]` to `tsconfig.json` so svelte-check doesn't scan them. Test files have their own tsconfig via their respective framework configs.
+
+**Serializing heavy-build lanes on a shared checkout.** When lanes edit one checkout and each lane's verification runs a heavy build (Gradle/Android, large compile graphs), do not fan them out in parallel even across different profiles — build-cache contention wastes more time than parallelism saves. Structure the graph as a priority-ordered chain (`parents` between consecutive lanes), highest-priority lane first.
+
+**Baseline commit before lanes dispatch.** Land a baseline commit with the shared scaffolding the lanes build on (deps, interfaces, storage, strings, and any additive endpoint/DTO a lane will need — with its own wire-level test) and record baseline gate numbers (test counts, lint pass). Every lane body then states "baseline = commit X, N tests green; your gate is baseline + new" so a lane can tell its own breakage from inherited breakage, and put the exact gate commands in each lane body — lane workers should not discover gates themselves.
+
+**Never run a repo-wide autoformatter inside a lane when the baseline is not itself clean** (e.g. `ktlintFormat`/`prettier --write` on the whole module): it reformats unrelated files, pollutes the diff, and can revert cleanly-committed lane work. Instead verify lint on owned files only — a small script that runs the module's check and filters report output to the lane's path prefixes — and fix violations by hand.
+
+**Worker green gates that bypass production error plumbing.** Lane workers test against hand-rolled mock clients that omit the production client config (response validators, interceptors, auth plugins). Anything whose production path lives in that config — mapping an HTTP status to a domain exception, parsing error bodies — passes the lane's tests yet never fires against a real server. When a lane's task involves reacting to HTTP statuses, require its tests to install the production error-mapping (extract the validator into a named install function the tests can reuse) and add an explicit red-check: break the mapping, confirm the test fails, restore. Workers should state the red-check result in their handoff metadata.
+
+**Check a resumed run's start time before assuming it ignored your comments.** A worker that crashes and is unblocked can resume from a session started BEFORE the fix comments landed on its card — the fixes are then genuinely unseen, not ignored. When a lane ships without addressing card comments, compare the comment timestamp with the new run's start (kanban_show events/runs); if the run predates them, re-post a concise comment and unblock again rather than taking over the lane.
+
+**Review uncommitted work when a lane crashes or blocks mid-flight.** On a shared `dir:` workspace, read the worker's uncommitted diff on disk (`git status --short` + `git diff`) before deciding how to recover — a crashed or blocked worker often leaves several hundred lines of working code. Then `kanban_comment` on the task card with numbered, concrete fixes (file + behavior + why) and `unblock` so the resumed worker keeps its context and implements the comments instead of rewriting. Never write the fixes yourself — the comment route keeps the worker owning its lane.
+
+**Never run orchestrator verification while a worker owns the tree.** On a shared `dir:` checkout, a compile failure during a red-check or test run may come from another wave's half-written files, not yours — a red-check 'failure' against a contaminated tree proves nothing. Defer red-checks and full-suite runs to the wave checkpoint (after the lane completes, before the next wave dispatches), and keep only lint-on-owned-files checks running mid-wave. Record any red-check you could not run as 'pending' in the review-card comment rather than claiming it verified.
+
+**Spot-check protocol assumptions against live servers, not just source.** During a wave review, pick a couple of real production servers of each flavor the feature targets and curl their public API endpoints to confirm documented behavior (key locations, feature flags, version-dependent shapes) before approving a lane that relies on it. Upstream source and docs can both lag a real server's actual wire behavior; live checks take a minute and catch wrong-endpoint assumptions cheaply. Record the checked server versions in the review comment so the user can reuse them as live-test targets.
+
+**Orchestrator checkpoint cards between waves.** When wave 2 builds on wave 1's output and you want to triage the wave-1 review before wave 2 dispatches, create an explicit gate card (`--initial-status blocked`, assignee = the orchestrator profile) and make wave 2 a child of it. Complete or unblock it after triage; the dependency engine releases the next wave automatically. This beats holding the gating in prose.
+
+**Board watcher while orchestrating.** To act the moment a card finishes or stalls without polling manually, run a watcher script in a background terminal: snapshot `hermes kanban list --json`, diff against the previous snapshot, exit when a card lands in `done`/`blocked`/`failed` — notify-on-complete pings the orchestrator turn. Keep the snapshot parse tolerant (`tasks` key vs bare array).
+
+**`review` is an attention state, not an outcome — never poll it as terminal.** Board statuses are `triage`, `todo`, `scheduled`, `ready`, `running`, `blocked`, `review`, `done`. `kanban_request_review` parks an implemented card in `review`, and the review lane claims it from there; the status stays `review` for the entire reviewer run, which can be 15+ minutes when the review drives a browser. A poll predicate that treats `review` as terminal fires on the first sample of a review that has barely started, and mapping it to a failure exit code makes a healthy run look broken. Wait on `done` (approved/shipped) or `blocked` (changes requested, or a real external block), and treat `review` as "look at this card", not "finished". When a status is ambiguous, read `kanban_show` and `hermes kanban runs <id>` (pid, elapsed) instead of inferring from the status word alone, and use `hermes kanban tail <id>` when you want the event stream.
+
+Reuse one wait loop instead of retyping it per card, and keep the deadline under the terminal tool's 600 s foreground cap so the poll cannot be killed mid-wait:
+
+```python
+import json, subprocess, sys, time
+task, deadline = "t_abc123", time.time() + 540
+while time.time() < deadline:
+    t = json.loads(subprocess.check_output(["hermes", "kanban", "show", task, "--json"], text=True))["task"]
+    s = t["status"]
+    if s in {"done", "blocked"}:
+        print(f"{task} terminal: {s}"); sys.exit(0 if s == "done" else 2)
+    if s == "review":
+        print(f"{task} in review (reviewer may still be running)"); sys.exit(4)
+    time.sleep(10)
+print(f"{task} still active"); sys.exit(3)
+```
+
+Distinct exit codes matter: 0 done, 2 blocked, 3 still active, 4 awaiting/in review. A single non-zero code for everything forces a `kanban_show` round-trip to tell a stalled review from a failed one.
 
 **`--board` is not a valid flag.** `hermes kanban create` does not accept `--board <slug>`. Switch to the target board first with `hermes kanban boards switch <slug>`, or pass `--switch` during board creation. This is especially easy to hit when scripting with `execute_code` — always switch boards before the batch creation loop.
 
@@ -288,6 +332,8 @@ When a goal-mode worker exhausts its iteration budget (e.g., "Iteration budget e
 4. **Unblock the task.** `hermes kanban unblock <id>` promotes it to ready. The dispatcher will re-claim it, but since the code is committed, the worker will quickly verify and complete.
 5. **Don't re-run from scratch.** If you `reclaim` instead of `unblock`, the worker starts fresh and may produce different code, overwriting the good work.
 
+**Crash vs. code failure — check `outcome` before re-diagnosing.** A run ending with `error: "worker_receipt_timeout"` (or a session-store persistence failure) means the worker process could not persist to the kanban DB in time — usually the HOST was overloaded (nightly backups, cron, other agents' builds pinning load average), not a bug in the card's code. Check `uptime` / running background jobs before re-diagnosing; the fix is waiting for load to drop or shedding jobs, then `unblock` (resume). Never `reclaim` a mid-write crash — it discards potentially hundreds of lines of uncommitted work in the workspace.
+
 **When multiple workers in the same phase all exhaust budgets:** This is the single-profile serialization problem. Phase 3 workers (3 parallel cards) all hit 90/90 because they were serialized — each waited for the previous to time out, then started its own 90-turn cycle. Total wall-clock time: ~90 minutes for what should have been 30 minutes of parallel work. On single-profile setups, consider either:\n- **Reducing parallel cards per phase** — split a 3-card phase into a 1-card phase + a 2-card phase with a parent link\n- **Increasing `--goal-max-turns`** — set 30-40 for large tasks (the default 90 is sometimes not enough for tasks that produce 20+ files)\n- **Accepting serialization** — on single-profile setups, phases serialize anyway. Design the graph so each phase has 1-2 cards, not 3-4.
 
 **Batch rescue for multi-worker budget exhaustion:** When 2+ tasks in the same phase all block with "Iteration budget exhausted" simultaneously:
@@ -317,3 +363,5 @@ When a worker profile keeps crashing, hallucinating, or getting blocked by its o
 3. **Change profile model** — the dashboard prints a copy-paste hint for `hermes -p <profile> model` since profile config lives on disk; edit it in a terminal, then Reclaim to retry with the new model.
 
 Hallucination warnings appear on tasks where a worker's `kanban_complete(created_cards=[...])` claim included card ids that don't exist or weren't created by the worker's profile (the gate blocks the completion), or where the free-form summary references `t_<hex>` ids that don't resolve (advisory prose scan, non-blocking). Both produce audit events that persist even after recovery actions — the trail stays for debugging.
+
+**Repetition-loop reviewer crashes.** A reviewer that dies with "pid gone" or a repetition-loop stop is a model pathology, not a code failure — the dispatcher retries automatically, but a blind re-run can loop the same way. Post a card comment scoping the retry as it starts: findings-only, concise, cite file and line, no re-analysis of already-accepted sections. Only escalate to a model change if the retry still loops.

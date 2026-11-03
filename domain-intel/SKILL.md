@@ -1,6 +1,6 @@
 ---
 name: domain-intel
-description: Passive domain reconnaissance using Python stdlib. Subdomain discovery, SSL certificate inspection, WHOIS lookups, DNS records, domain availability checks, and bulk multi-domain analysis. No API keys required.
+description: Passive domain reconnaissance using Python stdlib. Subdomain discovery, SSL certificate inspection, WHOIS lookups, DNS records, domain availability checks, and bulk multi-domain analysis. No API keys required. Passive OSINT only — for registering or purchasing domains use domain-registration.
 ---
 
 # Domain Intelligence — Passive OSINT

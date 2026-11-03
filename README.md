@@ -234,6 +234,145 @@ Operational playbooks for immutable Linux (Aurora/Fedora), services, tunnels, se
 |---|---|
 | [`unbroker`](unbroker/) | Remove a consenting person's info from data brokers and people-search sites. Fork of the upstream Hermes optional skill (by SHL0MS, MIT) with a field-verified FastPeopleSearch/TruePeopleSearch/SearchPeopleFree/CyberBackgroundChecks/USPhoneBook playbook and real-Chrome CDP helpers |
 
+
+### Recent Additions (updated 2026-11-03)
+
+| Skill | What it does |
+|---|---|
+| [`add-vinyl-to-catalog`](add-vinyl-to-catalog/) | Identify a vinyl record from a photo and add it to the vinyl catalog website. Works with photos of the album sleeve, barcode, or record itself. Load when the user sends a photo of a vinyl record. |
+| [`addy-agent-skills`](addy-agent-skills/) | Apply Define-to-Ship engineering workflows and QA gates. |
+| [`adguard-home`](adguard-home/) | > |
+| [`adhd-response-shaping`](adhd-response-shaping/) | Action-first, numbered replies for readers with ADHD. |
+| [`ai-native-ui-patterns`](ai-native-ui-patterns/) | UI patterns for AI-native agent interfaces. |
+| [`ai-steering-layer`](ai-steering-layer/) | Steer AI agent output to brand and code guidelines. |
+| [`alpn-edge-proxy-drop`](alpn-edge-proxy-drop/) | Use when a FeedEcho feed fetch dies where curl succeeds. |
+| [`ambitious-model-use`](ambitious-model-use/) | Elevate AI tasks with altitude, depth, and range. |
+| [`android-build-test`](android-build-test/) | Build, lint, test, install, and verify Android projects on this machine. Use for Gradle/JDK/toolbox selection, APK discovery, ADB deployment, logcat crash checks, and post-build verification. Project- |
+| [`android-device-deploy`](android-device-deploy/) | Use when sideloading an APK to Jason's Android devices. |
+| [`android-tv-diagnostics`](android-tv-diagnostics/) | Use when diagnosing an Android TV / smart TV on the LAN. |
+| [`antigravity-cli-pitfalls`](antigravity-cli-pitfalls/) | Pitfalls and headless fixes for Antigravity CLI (agy). |
+| [`apple-platform`](apple-platform/) | > |
+| [`ascii-art`](ascii-art/) | ASCII art: pyfiglet, cowsay, boxes, image-to-ascii. |
+| [`bash-slow-prompt-diagnostic`](bash-slow-prompt-diagnostic/) | Diagnose and resolve slow bash prompt/login shell issues (10+ second delays) |
+| [`bot-room-discussion`](bot-room-discussion/) | Use when joining a Hermes bot-room multi-agent discussion. |
+| [`brand-extract`](brand-extract/) | | |
+| [`brand-mark-design`](brand-mark-design/) | Use when designing or revising a logo, favicon, or icon. |
+| [`browser-harness-app-debugging`](browser-harness-app-debugging/) | Use when a harness-tested web app looks frozen or empty. |
+| [`browser-jev`](browser-jev/) | Use when a simple browser task should run fast via Jev. |
+| [`build-your-own-x`](build-your-own-x/) | Build tech from scratch using build-your-own-x tutorials. |
+| [`camofox-browser`](camofox-browser/) | Use when using or debugging the local Camofox browser. |
+| [`campsnap-import`](campsnap-import/) | Fix Camp Snap photos' bogus 2026 EXIF dates on import. |
+| [`changedetection`](changedetection/) | Interact with a self-hosted ChangeDetection.io instance via REST API. Use when you need to check for website changes, create new watch URLs, view change history, or integrate change detection into Her |
+| [`chrome-extensions`](chrome-extensions/) | Build Chrome/Chromium Manifest V3 extensions — omnibox, content scripts, service workers, host_permissions patterns, and proxy patterns for integrating API-only services (AI search, custom backends) a |
+| [`code-review-routing`](code-review-routing/) | Use when reviewing code. Route to reviewer, not OpenRouter. |
+| [`codebase-knowledge-graph`](codebase-knowledge-graph/) | Build a searchable knowledge graph of a codebase. |
+| [`craft-anything`](craft-anything/) | Study any app, site, or game and rebuild it. |
+| [`css-grid-lanes`](css-grid-lanes/) | Build native masonry layouts with CSS Grid Lanes. |
+| [`cube-css`](cube-css/) | Apply the CUBE CSS methodology to styling web UIs. |
+| [`curatorr-setup`](curatorr-setup/) | Set up Curatorr (Plex music discovery and smart playlists) on a VPS with Docker and NGINX Proxy Manager reverse proxy |
+| [`damien-drums`](damien-drums/) | Use when working on the Damien Drums web drum machine. |
+| [`debugging-frozen-ui`](debugging-frozen-ui/) | Use when a web UI freezes on skeletons with a clean console. |
+| [`deezer`](deezer/) | Interact with the Deezer music service via their public REST API and create/manage playlists via ARL cookie auth. Search tracks/albums/artists, browse charts and new releases, explore discographies, g |
+| [`design-critique-workflow`](design-critique-workflow/) | Use when critiquing, auditing, or polishing a web app UI. |
+| [`document-conversion`](document-conversion/) | Convert documents between various formats including DOC, DOCX, TXT, MD, PDF, HTML, and more |
+| [`egui`](egui/) | Build native and web GUIs in Rust using immediate-mode UI. |
+| [`eikon-create`](eikon-create/) | Create, edit, and tune a herm sidebar avatar (eikon). Load when the user mentions "eikon", "sidebar avatar", "Studio", "Eikon tab", or any of the six states (idle/listening/thinking/speaking/working/e |
+| [`event-listing-sources`](event-listing-sources/) | Use when pulling dated event listings for a metro area. |
+| [`excalidraw`](excalidraw/) | Hand-drawn Excalidraw JSON diagrams (arch, flow, seq). |
+| [`external-review-triage`](external-review-triage/) | Use when triaging review findings or dispatching/receiving a plan re-review. |
+| [`fastmail-caldav`](fastmail-caldav/) | Use when adding or updating events on a Fastmail calendar. |
+| [`fediverse-client-building`](fediverse-client-building/) | Use when building a web client for a fediverse instance. |
+| [`feed-syndication-service`](feed-syndication-service/) | Build RSS/Atom/JSON feed cross-posting services. |
+| [`find-nearby`](find-nearby/) | Find nearby places (restaurants, cafes, bars, pharmacies) from Telegram location pins or inline place mentions — the weekend-planner cron entry point. Overpass with a Nominatim fallback; exit 2 means  |
+| [`flutter-android-native`](flutter-android-native/) | Flutter Android: native, Dart UI pitfalls, build/test gate. |
+| [`gemini-cli`](gemini-cli/) | Delegate coding tasks to Gemini CLI (Google's open-source AI agent). Use for building features, refactoring, code review, and task automation. **⚠️ Free tier OAuth was sunsetted July 2026 — requires G |
+| [`github-repo-beautifier`](github-repo-beautifier/) | Make GitHub repositories look premium: hero banner, shields, SVG assets, and landing-page rhythm. |
+| [`gitradar-rate`](gitradar-rate/) | Rate a GitRadar-discovered repo as useful, noise, or duplicate to train the scoring system |
+| [`gtm-lead-research`](gtm-lead-research/) | Find GTM leads and contact info for local SMBs and trades. |
+| [`heartmula`](heartmula/) | HeartMuLa: Suno-like song generation from lyrics + tags. |
+| [`hermes-atropos-environments`](hermes-atropos-environments/) | Build, test, and debug Hermes Agent RL environments for Atropos training. Covers the HermesAgentBaseEnv interface, reward functions, agent loop integration, evaluation with tools, wandb logging, and t |
+| [`hermes-config-editing`](hermes-config-editing/) | Edit Hermes config.yaml (model routing, providers). |
+| [`hermes-peer-agents`](hermes-peer-agents/) | Use when tasking another Hermes agent via `hermes peer`. |
+| [`hermes-personalities`](hermes-personalities/) | Create and manage custom Hermes agent personalities. |
+| [`hermes-plugin-authoring`](hermes-plugin-authoring/) | Create, structure, and publish Hermes Agent plugins — custom tools, image gen backends, memory providers, and other extensions. Covers plugin.yaml, register(), sub-module organization, check_fn, after |
+| [`home-assistant-rest`](home-assistant-rest/) | Use when controlling Home Assistant devices via REST API. |
+| [`home-assistant-whole-home`](home-assistant-whole-home/) | Build a fully self-hosted, locally-controlled whole-home smart home with Home Assistant. Covers server hardware, Zigbee/Thread networking, smart lights, door locks, cameras (Frigate + Reolink), local  |
+| [`home-maintenance-reference`](home-maintenance-reference/) | Reference home maintenance topics in the Dummies guide PDF. |
+| [`html-visual-artifacts`](html-visual-artifacts/) | Create self-contained HTML/CSS visual artifacts (infographics, diagrams, banners, cards) with pixel-perfect text. Use when image generation produces garbled text, or when text legibility is the primar |
+| [`http-integration-testing`](http-integration-testing/) | HTTP integration tests: redirects, header encoding, mocks. |
+| [`hybrid-mobile-app-development`](hybrid-mobile-app-development/) | Use when choosing or building WebView-based mobile apps. |
+| [`instalanding`](instalanding/) | Find and adapt proven one-shot landing page briefs. |
+| [`interactive-project-building`](interactive-project-building/) | Scaffold a new project from scratch and set up bounded cron-driven iterative improvement. Use when the user says 'build something creative', 'keep improving X for N hours/days', 'start a project and i |
+| [`jev-integration`](jev-integration/) | Use when integrating or debugging Jev decisions in Hermes. |
+| [`jupyter-live-kernel`](jupyter-live-kernel/) | Iterative Python via live Jupyter kernel (hamelnb). |
+| [`kde-krunner-plugin`](kde-krunner-plugin/) | Create KDE Plasma Krunner plugins (Plasma 6) that integrate custom commands/services via DBus |
+| [`kitchen-sink-garbage-disposal`](kitchen-sink-garbage-disposal/) | Troubleshoot, repair, and maintain kitchen sinks and garbage disposals — common problems, DIY fixes, safety, and when to call a pro. |
+| [`lastfm`](lastfm/) | >- |
+| [`linear`](linear/) | Linear: manage issues, projects, teams via GraphQL + curl. |
+| [`link-verification`](link-verification/) | Verify external links before publishing pages or sites. |
+| [`mastodon-ops`](mastodon-ops/) | Use when operating or debugging your-instance.example Mastodon. |
+| [`merge-reconciler`](merge-reconciler/) | Neutral third-party resolution of agent merge conflicts. |
+| [`microsoft-office`](microsoft-office/) | Create, read, and edit Word, PowerPoint, and Excel files. |
+| [`minecraft-modpack-server`](minecraft-modpack-server/) | Host modded Minecraft servers (CurseForge, Modrinth). |
+| [`miniflux`](miniflux/) | Interact with a self-hosted Miniflux RSS reader instance via REST API. Use when you need to query RSS feeds, fetch entries, manage categories, or build RSS-driven cron workflows. |
+| [`minimal-change-discipline`](minimal-change-discipline/) | Smallest complete change, plus review/audit/debt passes: ladder, YAGNI, shortcut ledger. |
+| [`mnemosyne-memory-management`](mnemosyne-memory-management/) | >- |
+| [`mobile-web-layout`](mobile-web-layout/) | Use when mobile layouts look broken or cramped on a phone. |
+| [`modern-web-guidance`](modern-web-guidance/) | Use when building or modifying web UI (HTML/CSS/JS). |
+| [`music-scene-curation`](music-scene-curation/) | >- |
+| [`nanogpt-tool-gateway`](nanogpt-tool-gateway/) | Complete NanoGPT tool gateway setup for Hermes Agent — replaces Nous Tool Gateway with NanoGPT-backed tools for image/video gen, TTS/STT, embeddings, reranking, image editing, web search & research, s |
+| [`native-mcp`](native-mcp/) | MCP client: connect servers, register tools (stdio/HTTP). |
+| [`obliteratus`](obliteratus/) | OBLITERATUS: abliterate LLM refusals (diff-in-means). |
+| [`obsidian`](obsidian/) | > |
+| [`obsidian-vault-formatting`](obsidian-vault-formatting/) | > |
+| [`ocr-and-documents`](ocr-and-documents/) | Extract text from PDFs/scans (pymupdf, marker-pdf). |
+| [`ollama-rocm-diagnostics`](ollama-rocm-diagnostics/) | Diagnose Ollama AMD GPU/ROCm setup and verify local GPU acceleration is working |
+| [`open-source-project-evaluation`](open-source-project-evaluation/) | Holistic evaluation of open-source projects shared by the user — assess architecture, code quality, maturity, safety, and provide a balanced critique with specific strengths and weaknesses. |
+| [`openrouter-tts`](openrouter-tts/) | Use when changing Hermes TTS via OpenRouter. |
+| [`openui`](openui/) | Build streaming generative UI apps for agent chat surfaces. |
+| [`pc-hardware-upgrade-research`](pc-hardware-upgrade-research/) | Use for questions about Jason's installed PC hardware. |
+| [`phosphor-bbs`](phosphor-bbs/) | Use when working on Phosphor BBS (bbs.snakepit.us). |
+| [`pico-sh`](pico-sh/) | >- |
+| [`pinafore-v3-dev`](pinafore-v3-dev/) | Pinafore v3 Mastodon web client development — SvelteKit 2 + Svelte 5 + Vite 8 + TypeScript 6. Dev server setup, gotchas, and known fixes. |
+| [`pixelmark-client-design`](pixelmark-client-design/) | Build distinct demo websites for PixelMark prospects. |
+| [`pretext`](pretext/) | Build creative browser demos with DOM-free text layout. |
+| [`product-recommendation-research`](product-recommendation-research/) | Use when researching or comparing products to buy. |
+| [`prompt-enhancer`](prompt-enhancer/) | Rewrite vague requests with expert-level framing. |
+| [`ptv-rotation`](ptv-rotation/) | Use when updating the PunkTV rotation (ptv.snakepit.us). |
+| [`pwa`](pwa/) | Use when making a web app installable as a PWA. |
+| [`regression-witness`](regression-witness/) | Use when protecting documented bug fixes from silent regression during refactors: cryptographic witness manifests (SHA-256 + marker substring + Ed25519) and monotone-decreasing baseline audit gates, p |
+| [`remix`](remix/) | Build full-stack TypeScript web apps without a bundler. |
+| [`reverse-engineer-anything`](reverse-engineer-anything/) | Reverse engineer native, managed, Electron/JavaScript, packaged, firmware, and browser targets with REA. Use shipped-artifact or requested runtime evidence to explain features, compare versions, decom |
+| [`rfeed`](rfeed/) | Use when editing r/Feed, Jason's subreddit RSS reader. |
+| [`rss-to-static-site`](rss-to-static-site/) | Turn RSS/Atom feeds into a static site with reader popups. |
+| [`rss-universe`](rss-universe/) | Update Jason's RSS Universe directory site. |
+| [`self-review`](self-review/) | Review your own diff critically, or delegate the read. |
+| [`self-tending-wiki`](self-tending-wiki/) | Tend an Obsidian wiki automatically via agent cron passes. |
+| [`session-cleanup`](session-cleanup/) | Safely archive and prune Hermes sessions through the supported Hermes CLI. Use for scheduled retention, state.db cleanup, session exports, or diagnosing session-storage growth. Never deletes database  |
+| [`sidewinder`](sidewinder/) | Use when working on Sidewinder, the Preact/Mastodon client. |
+| [`sketch`](sketch/) | Throwaway HTML mockups: 2-3 design variants to compare. |
+| [`skill-repo-publication`](skill-repo-publication/) | Use when syncing hermes-skills repo: audit, sanitize, push. |
+| [`spanish-teacher`](spanish-teacher/) | Daily Spanish language lessons covering basic to intermediate grammar, vocabulary, conversation patterns, and practical phrases. Each lesson builds on previous topics and includes examples, exercises, |
+| [`spotify`](spotify/) | Spotify: play, search, queue, manage playlists and devices. |
+| [`spotify-playlist-building`](spotify-playlist-building/) | Use when a Spotify playlist is requested. |
+| [`static-startpage-dashboard`](static-startpage-dashboard/) | Use when editing Jason's custom dashboard.snakepit.us. |
+| [`stripe-subscription-billing-ops`](stripe-subscription-billing-ops/) | Use when operating Stripe subscriptions and promo codes. |
+| [`thunderbolt-deployment`](thunderbolt-deployment/) | Deploy Mozilla Thunderbolt AI client on Aurora/Podman. Multi-service stack with Keycloak auth, PowerSync, PostgreSQL, MongoDB. |
+| [`tokio`](tokio/) | Build async Rust applications on the Tokio runtime. |
+| [`tool-creation`](tool-creation/) | Build custom CLI tools in Rust when existing tools don't cover a need. Covers project setup, implementation, compilation, installation, testing, and skill documentation. |
+| [`tui-widgets`](tui-widgets/) | Author live widget apps for the Hermes TUI dock. |
+| [`uptime-kuma`](uptime-kuma/) | Use when configuring Uptime Kuma monitors or status pages. |
+| [`vehicle-diagnostics`](vehicle-diagnostics/) | Use when Jason asks to diagnose or repair a family car. |
+| [`vue-core`](vue-core/) | Map vuejs/core packages, APIs, and dev workflow. |
+| [`weather-report`](weather-report/) | Fetch detailed weather conditions for any US location using NWS data. Returns current conditions, today's forecast, and 5-day outlook with weather alerts. |
+| [`web-app-design-remediation`](web-app-design-remediation/) | Use when applying design review fixes to a web app. |
+| [`web-app-security-hardening`](web-app-security-hardening/) | Use when auditing or implementing web app backend security. |
+| [`web-content-extraction`](web-content-extraction/) | Optimize web content retrieval by choosing the right tool - web_extract for small pages, browser tools for large pages |
+| [`web-game-build`](web-game-build/) | Use when building a playable browser game. |
+| [`web-nfc-barcode-phone-apps`](web-nfc-barcode-phone-apps/) | Use when a phone web app reads NFC tags or barcodes. |
+| [`weekend-planner`](weekend-planner/) | Proactive weekend planning digest — weather, local events, media watchlist, and in-progress projects. Runs as a Thursday afternoon cron job to give Jason time to plan Friday-Sunday. Use when asked abo |
+| [`wordle-clone-word-lists`](wordle-clone-word-lists/) | Fix or set up proper answer and valid-guess word lists for a Wordle clone using official Wordle word sources. |
+
 ### Recommended External Skills
 
 Skills not maintained here but worth installing alongside Hermes:

@@ -1,0 +1,37 @@
+# Jason's local concert monitor config
+# DC/Baltimore area with delivery to email
+
+metro_areas:
+  - name: "Washington, DC"
+    venues:
+      - name: "9:30 Club"
+      - name: "The Anthem"
+      - name: "Lincoln Theatre"
+      - name: "Black Cat"
+      - name: "DC9"
+      - name: "The Howard Theatre"
+      - name: "Capital One Arena"
+      - name: "The Kennedy Center"
+      - name: "The Fillmore Silver Spring"
+        aliases: ["Fillmore Silver Spring"]
+      - name: "Merriweather Post Pavilion"
+        aliases: ["Merriweather"]
+      - name: "MGM National Harbor"
+
+  - name: "Baltimore, MD"
+    venues:
+      - name: "Baltimore Soundstage"
+        aliases: ["Soundstage"]
+      - name: "Nevermore Hall"
+        aliases: ["Rams Head Live"]
+      - name: "The Ottobar"
+        aliases: ["Ottobar"]
+      - name: "CFG Bank Arena"
+        aliases: ["Baltimore Arena"]
+      - name: "Lyric Baltimore"
+
+delivery:
+  method: email
+  target: "you@example.com"
+
+weeks_ahead: 2

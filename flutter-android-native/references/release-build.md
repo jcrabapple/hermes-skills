@@ -1,0 +1,15 @@
+# Release build (signed APK) recipe
+
+Setup once per app:
+1. Generate the key OUTSIDE the repo — `keytool -genkeypair -v -keystore ~/.config/omai-signing/omai.jceks -storetype JCEKS -alias upload` with a random password stored in `~/.config/omai-signing/key.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`). Never print the password. The directory is outside the repo on purpose: the keystore never enters git or chat, and losing it forces uninstall + fresh sign-in on every device (and it is the Play upload key later). Back it up.
+2. In `android/app/build.gradle.kts`: load the properties (support an `OMAI_KEY_PROPERTIES` env override), add a `signingConfigs.release` only when the storeFile exists, and in `buildTypes.release` use it when present — otherwise fall back to the debug key WITH a `logger.warn("... signing release with the DEBUG key")` so local builds still work but never silently.
+3. Debug/release coexistence: `buildTypes.debug { applicationIdSuffix = ".debug" }` so test installs don't fight the release app over package identity (different signing keys can't update each other). Put the debug label (`app_name` = "Omai Debug") in `android/app/src/debug/res/values/strings.xml` — the manifest uses `android:label="@string/app_name"`. Static shortcuts need a `src/debug/res/xml/shortcuts.xml` COPY with `targetPackage` retargeted to the suffixed id (targetPackage cannot use `${applicationId}`); add a test that fails if the two files drift.
+
+Splash/launch background (no white flash before the first frame):
+- Add a `launch_bg` color to `values/colors.xml` (light) and `values-night/colors.xml` (dark), matching the app's own preset backgrounds.
+- `drawable-v21/launch_background.xml`: `<item android:drawable="@color/launch_bg" />` instead of `?android:colorBackground`.
+- Point `LaunchTheme`/`NormalTheme` `android:windowBackground` at `@color/launch_bg` in values, values-night, values-v31, and values-night-v31; the v31 styles also set `windowSplashScreenBackground` + `windowSplashScreenIconBackgroundColor` for the Android 12+ system splash.
+
+Release script (`dev/release.sh`): one command that (a) optionally bumps the version (patch/minor/major + build number) in pubspec.yaml, (b) `flutter analyze && flutter test`, (c) `flutter build apk --release`, (d) refuses if `apksigner verify --print-certs` shows `CN=Android Debug`, (e) copies to `dist/omai-<version>.apk` (gitignore `/dist/`) plus a `.sha256`. `--install` runs `adb install --user 0 -r`. Run apksigner/aapt2 with `$HOME/.local/share/jbr` on PATH.
+
+Ship sequence: `dev/release.sh --bump <level> --install` bumps pubspec.yaml but leaves it UNCOMMITTED — after the script succeeds, commit the bump (e.g. 'Omai X.Y.Z: <features>') and tag `vX.Y.Z` on THAT commit, so the tag points at the release, not the feature commit one behind it. Verify the installed version with `dumpsys package <pkg> | grep versionName` before reporting shipped, and check `git status` is clean afterwards (the bump is the only expected leftover).

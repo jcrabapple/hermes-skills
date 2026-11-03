@@ -89,6 +89,20 @@ Configure in `config.yaml`.
 
 IMPORTANT: When delivering via email through AgentMail, send the email exactly ONCE. Do not call the send method multiple times — the agent should compose the full digest, send a single email, then report back.
 
+## Single-Show Lookup From a Ticket Alert
+
+When a Bandsintown/venue alert email arrives and the user asks about the show, resolve it to a real ticket page this way:
+
+1. Fetch the alert email's HTML from AgentMail (inbox API with the inbox's key from `~/.hermes/.env`) and regex out the `<a href>` anchors with their link text.
+2. Alert emails bundle tracking redirects (SendGrid `ct.sendgrid.net/ss/c/...`) that return 403 to direct HTTP fetches. Open one in the browser instead and read the final URL — that gives the canonical event page (e.g. `bandsintown.com/e/<id>`). Note the alert may include several events' "Tickets" links (promoted similar artists); match the anchor to the headliner event, not the first link.
+3. Bandsintown event pages sit behind Cloudflare for the browser but `web_extract` reaches them — use it to confirm date/venue.
+4. Ticketmaster blocks automated access outright (consent wall, then "Your Browsing Activity Has Been Paused"). Don't burn turns retrying it. Get the official `ticketmaster.com/event/<id>` link from the venue's own site — venue splash pages list each show with a Get Tickets deep link — and confirm date, doors/show times, and lineup there.
+5. Run `web_search` on the tour name for the announce coverage; news articles carry the presale/on-sale schedule (Spotify Reserved, artist, Live Nation/Citi presales, general on-sale) that venue and ticket pages omit before on-sale day.
+
+When aggregator listings disagree on a venue's address, trust the venue's own site.
+
+Report format for a single show: artist/headliner vs. opener, venue (which one if the city has similarly named venues), date, doors/show times, official ticket link, then the presale/on-sale ladder with dates and times in the venue's local zone.
+
 ## Pitfalls
 
 - **Don't hallucinate shows.** Only list concerts you actually found via search. If nothing comes up for a venue, skip it.
@@ -104,7 +118,7 @@ IMPORTANT: When delivering via email through AgentMail, send the email exactly O
   from agentmail import AgentMail
   client = AgentMail()
   result = client.inboxes.messages.send(
-      inbox_id="your-agent@agentmail.to",
+      inbox_id="you@example.com",
       to="recipient@example.com",
       subject="🎵 Concert Monitor — DATE",
       html=html_body,
@@ -112,6 +126,42 @@ IMPORTANT: When delivering via email through AgentMail, send the email exactly O
   )
   ```
   See the `agentmail` skill for full SDK reference and pitfalls.
+
+## Ticket On-Sale Alert (announced show)
+
+When the user asks to be alerted for a show whose on-sale is already
+announced (the venue page carries an ON SALE badge), the drop date is
+a known fact — alert AT the drop, don't wait to discover it:
+
+1. **Resolve the ladder first** from the announce coverage (artist
+   presale vs general, dates/times in the venue's local zone) and get
+   the official `ticketmaster.com/event/<id>` link from the venue's
+   own event page — the badge renders as a TM deep link.
+2. **One-shot no-agent reminders** fire ~7 min before each drop
+   (09:53 for a 10:00 sale). Create with absolute ISO one-shot
+   schedules (`2026-10-30T09:53:00`), `deliver: discord`, `no_agent:
+   true`, script = a one-line `echo` with the TM link. `no_agent` jobs
+   are exempt from the cron model-pin rule. NEVER test-fire a one-shot
+   reminder — a manual run delivers the real message at the wrong
+   time; verify the schedule + `next_run_at` in jobs.json instead.
+3. **Page-watch monitor** on the venue event page for what the
+   reminders can't cover: badge → FIND TICKETS (on sale now), SOLD
+   OUT, cancelled/postponed/rescheduled, date/doors/show changes.
+   Reference script: `~/.hermes/scripts/chvrches_anthem_watch.py`
+   (extract date/doors/show + the artist's TM anchor href+text, hash
+   those lines only). PITFALL: event pages carry policy boilerplate
+   ("tickets ... can be cancelled at the discretion of ...") that
+   false-positives a cancellation marker forever — scan markers ONLY
+   in a window ending ~30 chars past the badge phrase, never the
+   whole page. Pick cron minutes no existing job fires on, pin the
+   wake agent per the cron-job-administration rule, and make prompt
+   rule 0 = one-line "watch armed" (baseline always runs the agent).
+   Verified 2026-10-24 end-to-end: identical-hash tick = silent
+   no_change, badge flip = wake, Discord delivery confirmed in the
+   ledger/API.
+4. The watch stays alive until the show (sold-out can relist); the
+   wake-agent prompt pauses the job itself if the event is
+   cancelled/rescheduled.
 
 ## Cron Setup
 

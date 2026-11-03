@@ -38,9 +38,17 @@ Accessibility is successful task completion and recovery for disabled people, no
 | Modal dialogs, disclosure, responsive navigation | `references/dialogs-disclosures-navigation.md` |
 | Tabs, comboboxes, listboxes, grids, menus, other composites | `references/composite-widgets.md` |
 | Contrast, reflow, zoom, targets, drag, motion, media | `references/visual-input-and-motion.md` |
+| Multi-theme / theme-pack contrast (registry, contract test, palette nudging, computed audit) | `references/multi-theme-contrast.md` |
 | Automated checks, manual protocols, AT matrix, evidence | `references/testing-and-evidence.md` |
 | Framework or skill boundary | `references/routing.md` |
 | Validate common outcomes without claiming conformance | `references/outcome-probes.md` |
+
+For native implementations of dialogs, disclosures, popovers, and other
+widgets with current browser Baseline data and fallback strategies, use the
+`modern-web-guidance` skill (`DISABLE_TELEMETRY=1 npx -y
+modern-web-guidance@latest search "<widget or behavior>"`). That skill
+supplies implementation patterns; this skill remains the conformance
+authority.
 
 ## Decision Rules
 

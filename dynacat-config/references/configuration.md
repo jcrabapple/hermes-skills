@@ -68,9 +68,9 @@ services:
   dynacat:
     image: Panonim/dynacat
     environment:
-      - TOKEN_FILE=~/token
+      - TOKEN_FILE=/home/user/token
     volumes:
-      - ~/token:~/token
+      - /home/user/token:/home/user/token
 ```
 
 `dynacat.yml`
@@ -234,7 +234,7 @@ Server configuration is done through a top level `server` property. Example:
 ```yaml
 server:
   port: 8080
-  assets-path: ~/dynacat-assets
+  assets-path: /home/user/dynacat-assets
 ```
 
 ### Properties
@@ -275,12 +275,12 @@ The path to a directory that will be served by the server under the `/assets/` p
 >
 > If your assets are in:
 > ```
-> ~/dynacat-assets
+> /home/user/dynacat-assets
 > ```
 >
 > You should mount:
 > ```
-> ~/dynacat-assets:/app/assets
+> /home/user/dynacat-assets:/app/assets
 > ```
 >
 > And your config should contain:
@@ -293,7 +293,7 @@ The path to a directory that will be served by the server under the `/assets/` p
 Say you have a directory `dynacat-assets` with a file `gitea-icon.png` in it and you specify your assets path like:
 
 ```yaml
-assets-path: ~/dynacat-assets
+assets-path: /home/user/dynacat-assets
 ```
 
 To be able to point to an asset from your assets path, use the `/assets/` path like such:
@@ -1988,8 +1988,8 @@ https://your.proxy/?url={REQUEST-URL}
 A custom HTTP/HTTPS proxy URL that will be used to fetch the data. This is useful when you're hosting Dynacat on a VPS where Reddit is blocking the requests and you want to bypass the restriction by routing the requests through a proxy. Example:
 
 ```yaml
-proxy: http://user:pass@example.com:8080
-proxy: https://user:pass@example.com:443
+proxy: http://user:pass@proxy.com:8080
+proxy: https://user:pass@proxy.com:443
 ```
 
 Alternatively, you can specify the proxy URL as well as additional options by using multiple parameters:

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Mastodon report monitor for your.instance.
+"""Mastodon report monitor for your-instance.example.
 
 Fetches unresolved reports, classifies them, auto-acts on clear violations,
 and outputs a JSON summary for the cron agent to format and deliver.
@@ -16,10 +16,10 @@ import urllib.request
 import urllib.error
 from datetime import datetime, timezone
 
-INSTANCE = "your.instance"
+INSTANCE = "your-instance.example"
 API_BASE = f"https://{INSTANCE}/api/v1/admin"
 TOKEN_FILE = os.path.expanduser("~/.hermes/secrets/mastodon_token")
-ADMIN_ACCOUNT_ID = "your-account-id"  # the user - never moderate this account
+ADMIN_ACCOUNT_ID = "109423669136029020"  # Jason - never moderate this account
 
 # Rule IDs that trigger auto-action
 AUTO_SUSPEND_RULES = {"3", "5"}  # violence, illegal content
@@ -42,35 +42,32 @@ def load_token():
 
 
 def api_request(endpoint, method="GET", fields=None):
-    """Make an admin API request using multipart form data."""
-    import uuid
+    """Make an admin API request via curl.
+
+    Cloudflare error 1010 blocks Python's urllib TLS fingerprint even with a
+    browser User-Agent. Curl's TLS stack passes the same bot check.
+    """
+    import subprocess
 
     url = f"{API_BASE}/{endpoint}"
     token = load_token()
-    headers = {"Authorization": f"Bearer {token}"}
-
+    cmd = ["curl", "-sS", "--max-time", "45", "-w", "\n%{http_code}",
+           "-X", method, "-H", f"Authorization: Bearer {token}",
+           "-H", "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0"]
     if fields:
-        boundary = uuid.uuid4().hex
-        body = b""
         for key, value in fields:
-            body += f"--{boundary}\r\n".encode()
-            body += f'Content-Disposition: form-data; name="{key}"\r\n\r\n'.encode()
-            body += f"{value}\r\n".encode()
-        body += f"--{boundary}--\r\n".encode()
-        headers["Content-Type"] = f"multipart/form-data; boundary={boundary}"
-        req = urllib.request.Request(url, data=body, headers=headers, method=method)
-    else:
-        req = urllib.request.Request(url, headers=headers, method=method)
+            cmd += ["--form-string", f"{key}={value}"]  # --form-string: literal value; -F would treat a leading @ (mention) as a file upload
+    cmd.append(url)
 
     try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            return json.loads(resp.read().decode()), resp.status
-    except urllib.error.HTTPError as e:
-        error_body = e.read().decode()
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+        body, separator, code = proc.stdout.rpartition("\n")
+        if not separator or not code.strip().isdigit():
+            return {"error": proc.stderr.strip() or proc.stdout[:500]}, 0
         try:
-            return json.loads(error_body), e.code
+            return json.loads(body), int(code)
         except json.JSONDecodeError:
-            return {"error": error_body[:500]}, e.code
+            return {"error": body[:500]}, int(code)
     except Exception as e:
         return {"error": str(e)}, 0
 
@@ -329,7 +326,7 @@ def main():
                 "status_texts": ctx["status_texts"][:3],
                 "status_urls": ctx["status_urls"][:3],
                 "rules_cited": sorted(ctx["rule_ids"]),
-                "admin_url": f"https://your.instance/admin/reports/{ctx['report_id']}"
+                "admin_url": f"https://your-instance.example/admin/reports/{ctx['report_id']}"
             })
 
     output = {

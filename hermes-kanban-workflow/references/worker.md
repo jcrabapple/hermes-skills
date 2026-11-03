@@ -51,28 +51,32 @@ kanban_complete(
 )
 ```
 
-**Coding task that needs human review (review-required):**
+**Coding task that needs review:**
 
-For most code-changing tasks, the work isn't truly *done* until a human reviewer has eyes on it. Block instead of complete, with `reason` prefixed `review-required: ` so the dashboard surfaces the row as needing review. Drop the structured metadata (changed files, test counts, diff/PR url) into a comment first, since `kanban_block` only carries the human-readable reason — comments are the durable annotation channel. Reviewer either approves and runs `hermes kanban unblock <id>` (which re-spawns you with the comment thread for any follow-ups) or asks for changes via another comment.
+For most code-changing tasks the work is not final until a reviewer has eyes on it. Call `kanban_request_review`, not `kanban_block(reason="review-required: ...")`:
+
+- It parks the card in the `review` column and, when `reviewer` is set, reassigns it to that profile before review dispatch.
+- It is *not* a blocker and never counts toward unblock-loop detection, so a card can cycle review -> rework -> review without being escalated to triage.
+- Put changed files, test counts, commit and decisions in `metadata`. Name deliverable files in `artifacts` so the kernel copies them into the card before the scratch workspace is cleaned.
+- A sticky `block` with a `review-required:` reason is the legacy path. It strands downstream children that wait for the card to reach a terminal state (diagnostics rule "legacy review dependency deadlock"), and repeated cycles trip block accounting. Use it only on a Hermes without the review tool, or for a genuine external escalation.
 
 ```python
-import json
-
-kanban_comment(
-    body="review-required handoff:\n" + json.dumps({
+kanban_request_review(
+    summary="rate limiter shipped — token bucket, keys on user_id with IP fallback, 14/14 tests pass",
+    reviewer="reviewer",
+    metadata={
         "changed_files": ["rate_limiter.py", "tests/test_rate_limiter.py"],
         "tests_run": 14,
         "tests_passed": 14,
-        "diff_path": "/path/to/worktree",  # or PR url if pushed
+        "commit": "<sha>",
         "decisions": ["user_id primary, IP fallback for unauthenticated requests"],
-    }, indent=2),
-)
-kanban_block(
-    reason="review-required: rate limiter shipped, 14/14 tests pass — needs eyes on the user_id/IP fallback choice before merging",
+    },
 )
 ```
 
-Use `kanban_complete` only when the task is genuinely terminal — e.g. a one-line typo fix, a docs change with no functional consequences, or a research task where the artifact IS the writeup itself.
+If you cannot tell whether a review child already exists, `kanban_show()` lists child IDs — inspect them before choosing a transition.
+
+Use `kanban_complete` when the card has no separate review step and is genuinely terminal — a one-line typo fix, a docs-only change, or a research task where the artifact IS the writeup. **If a pre-created review, QA, or release child depends on your card, complete instead of requesting same-card review:** your completion is what releases that child, and adding a review handoff on top duplicates the lane and leaves the child gated.
 
 **Research task:**
 ```python
@@ -86,22 +90,26 @@ kanban_complete(
 )
 ```
 
-**Review task:**
+**Review task (you claimed the card from the `review` column):**
+
 ```python
+# Approval — releases the card's dependents:
 kanban_complete(
-    summary="reviewed PR #123; 2 blocking issues found (SQL injection in /search, missing CSRF on /settings)",
-    metadata={
-        "pr_number": 123,
-        "findings": [
-            {"severity": "critical", "file": "api/search.py", "line": 42, "issue": "raw SQL concat"},
-            {"severity": "high", "file": "api/settings.py", "issue": "missing CSRF middleware"},
-        ],
-        "approved": False,
-    },
+    summary="approved: rate limiter is correct, 14/14 tests pass, user_id/IP fallback is sound",
+    metadata={"commit": "<sha>", "findings": [], "approved": True},
+)
+
+# Blocking findings — send it back instead of completing:
+kanban_request_changes(
+    reason="1) raw SQL concat in api/search.py:42 — parameterize; 2) /settings POST has no CSRF check",
 )
 ```
 
+Never `kanban_complete` a review that found blocking issues: completion marks the card done and releases downstream children. Non-blocking nits belong in a `kanban_comment`, not in a changes request. A review that needs something outside the task's control (missing credentials, unreachable environment) is a real `kanban_block`.
+
 Shape `metadata` so downstream parsers (reviewers, aggregators, schedulers) can use it without re-reading your prose.
+
+**If you used red-checks (REDCHECK markers) to verify tests fail without the logic, state them explicitly.** In `summary` or `metadata.gate_results`, list each red-check: the marker, what you mutated, and the observed failure (e.g. `REDCHECK 1: removed the X exception handler — 2 tests failed as expected`). Report the final count of remaining markers (must be 0 before commit). Downstream reviewers use this to verify the red-checks independently; a handoff that just says "18 tests pass" gives them no way to confirm the tests are load-bearing.
 
 ## Claiming cards you actually created
 

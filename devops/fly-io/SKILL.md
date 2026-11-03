@@ -13,6 +13,18 @@ description: Deploy, manage, and debug applications on fly.io. Covers flyctl ins
 - Debugging fly.io app issues (suspended apps, volume data, SSH access)
 - Cloning an app to a staging environment
 
+## Fly MCP server (mcp.fly.io) and Sprites
+
+Fly announced (2026-10-23, blog `feng-shui-for-robots`) a hosted MCP server at `https://mcp.fly.io` that covers both Sprites and existing Fly apps over one connection. Not connected here yet (needs a browser OAuth consent; ask Jason before wiring it into `mcp_servers` in config.yaml, see native-mcp skill).
+
+- **Auth**: browser OAuth, no API token. Consent screen picks the org, which existing apps, and Sprites permissions. Discovery only returns what was approved; unapproved apps look nonexistent.
+- **Can do on approved apps**: Machines (list/get/create/start/stop/restart/suspend/signal/cordon/exec/leases/events), volumes (CRUD, extend, snapshots), app secrets (set/delete; values never returned). IPs and certificates are read-only.
+- **Cannot do**: deployments, app creation (`create the app first`, then grant it), product provisioning (Postgres/MPG), org admin. Keep using `flyctl deploy` / `flyctl apps create` for those.
+- **Sensitive reads** (machine config, versions, processes, exec) need separate explicit grants (`fly:machines:sensitive:read`, `fly:machines:exec`). Mutations are not auto-retried: after a lost response, inspect before repeating.
+- **Sprites tools**: create/destroy, exec, file read/write/list, services (+logs), checkpoints (create/list/restore), network policy. `get_sprite_info` and the inspector do not wake a Sprite; runtime reads, logs and files may. Grant may limit `name_prefix` and `max_sprites_total`; call `get_fly_context` first.
+- **Intended workflow**: prototype on a Sprite (real Linux box, services get an HTTPS URL, checkpoint before risky changes), then migrate to a Fly Machine + volume + secrets once it needs to be always-on.
+- **Sprites storage (SBD)**: Sprites now use the Sprites Block Device (ext4 on an NBD device backed by a bucket) instead of the old JuiceFS layer. Checkpoints are block snapshots from one catalog; restore costs about a restart. Sprites created before 2026-10-06 can be migrated: https://docs.fly.io/sprites/sprite-maintenance#storage-upgrades
+
 ## Installing flyctl on Aurora (Fedora Immutable)
 
 flyctl's official install script installs to `~/.fly/bin/` — no root needed, works on immutable filesystems.
@@ -25,7 +37,7 @@ Add to PATH (persists across sessions):
 
 ```bash
 # Append to ~/.bashrc
-export FLYCTL_INSTALL="~/.fly"
+export FLYCTL_INSTALL="~.fly"
 export PATH="$FLYCTL_INSTALL/bin:$PATH"
 ```
 
@@ -107,7 +119,7 @@ When the source code isn't in a git repo (e.g. app was built and deployed from a
 4. **Reconstruct fly.toml**: `flyctl config show -a <app-name>`
 5. **Write Dockerfile**: Based on the app's dependencies and runtime (check `package.json`, `requirements.txt`, etc.)
 
-- **PATH not loaded in detached shell commands** — when invoking `flyctl` via `terminal` in a detached shell (e.g., `background=True`), `~/.bashrc` or `~/.profile` may not be sourced automatically. If `flyctl` is not found, prepend the command with the necessary `export` statements: `export FLYCTL_INSTALL="~/.fly" && export PATH="$FLYCTL_INSTALL/bin:$PATH" && flyctl ...`
+- **PATH not loaded in detached shell commands** — when invoking `flyctl` via `terminal` in a detached shell (e.g., `background=True`), `~/.bashrc` or `~/.profile` may not be sourced automatically. If `flyctl` is not found, prepend the command with the necessary `export` statements: `export FLYCTL_INSTALL="~.fly" && export PATH="$FLYCTL_INSTALL/bin:$PATH" && flyctl ...`
 - **flyctl deploy can take a long time to complete** — especially on the first deploy or when there are many layer changes, `flyctl deploy` can take several minutes. Ensure adequate `timeout` on `terminal` and `process` tools when waiting for deployment.
 
 ### Pitfall: `-C` flag does not support shell operators
@@ -291,7 +303,7 @@ flyctl secrets set KEY=value -a <app-name>
 - When `pip install .` fails in a Dockerfile with `ValueError: Unable to determine which files to ship inside the wheel`, it means `hatch` (or similar build backend) can't infer the package structure. Instead of `pip install .`, explicitly list all dependencies in `requirements.txt` and `RUN pip install -r requirements.txt`, or list them directly in the `RUN pip install` command in the Dockerfile.
 - **Suspended apps still allow SSH** — fly.io keeps machines in "stopped" state for auto-stop apps, but `flyctl ssh console` still works. You can retrieve files without starting the machine.
 - **`flyctl info` is deprecated** — use `flyctl status`, `flyctl ips list`, and `flyctl services list` instead.
-- **PATH not persisted in background shells** — after adding flyctl to `.bashrc`, export PATH explicitly in each terminal command: `export FLYCTL_INSTALL="~/.fly" && export PATH="$FLYCTL_INSTALL/bin:$PATH"`
+- **PATH not persisted in background shells** — after adding flyctl to `.bashrc`, export PATH explicitly in each terminal command: `export FLYCTL_INSTALL="~.fly" && export PATH="$FLYCTL_INSTALL/bin:$PATH"`
 - **Node `package-lock.json` in container** — if pulling source from container, grab `package-lock.json` too (not just `package.json`) so `npm ci` works locally with exact versions. If it's missing, use `npm install` instead of `npm ci`.
 - **GLIBC_2.38 not found (sqlite3 native addon)** — `node:20-slim` and `node:22-slim` (Debian Bookworm) ship GLIBC 2.36, but sqlite3's prebuilt binary requires GLIBC 2.38. The app crashes on boot with `ERR_DLOPEN_FAILED`. Fix: use `node:22-bookworm` (full image) + install build tools (`python3 make g++`) + `npm install --build-from-source`. This compiles the native addon against the container's actual GLIBC. The image is larger (~344MB vs ~85MB) but works reliably.
 - **`flyctl deploy` can stall pushing layers** — remote builder uploads can hang for 5+ minutes on first deploy (no cache). If the push seems stuck with no new log lines, kill and retry — the second attempt usually completes quickly because layers are already partially pushed to the registry.

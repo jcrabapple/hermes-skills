@@ -7,7 +7,7 @@ description: Never confuse API endpoint paths with filesystem paths when using t
 
 ## The Mistake
 The `patch` tool operates on the **filesystem**. It expects file paths like:
-- `~/Documents/Obsidian Vault/Hawaii/Packing List.md`
+- `~Documents/Obsidian Vault/Hawaii/Packing List.md`
 - `~/.hermes/skills/automation/weekly-blog/data/topics.txt`
 
 It does NOT accept API endpoints like:
@@ -24,5 +24,5 @@ API endpoint knowledge (like Overseerr's `/api/v1/request`) can bleed into tool 
 4. **Use the `read_file` skill** to get the exact file path before editing
 
 ## Obsidian Vault Path
-- Full path: `~/Documents/Obsidian Vault/` or `~/Documents/Obsidian Vault/`
+- Full path: `~/Documents/Obsidian Vault/` or `~Documents/Obsidian Vault/`
 - Use `patch(path=...)` with this path, NOT `/api/v1/request` or any other API endpoint

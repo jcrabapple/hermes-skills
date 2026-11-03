@@ -1,7 +1,7 @@
 ---
 name: mastodon
 description: >-
-  Post to Mastodon via the your.instance API. Supports text statuses, media
+  Post to Mastodon via the your-instance.example API. Supports text statuses, media
   attachments, polls, content warnings, scheduled posts, visibility control,
   and thread creation. Use when the user asks to post/toot to Mastodon.
 tags:
@@ -17,16 +17,16 @@ triggers:
 
 # Mastodon Skill
 
-Post statuses, media, and threads to the user's Mastodon instance at **your.instance**.
+Post statuses, media, and threads to the user's Mastodon instance at **your-instance.example**.
 
 ## Configuration
 
 | Key | Value |
 |-----|-------|
-| Instance | `your.instance` |
-| API base | `https://your.instance/api/v1/` |
+| Instance | `your-instance.example` |
+| API base | `https://your-instance.example/api/v1/` |
 | Token file | `~/.hermes/secrets/mastodon_token` |
-| Account | `@admin@your.instance` |
+| Account | `@you@example.community` |
 | Max characters | **1989** |
 | Max media attachments | 4 |
 | Image size limit | 16 MB |
@@ -57,7 +57,7 @@ Authorization: Bearer $TOKEN
 ### Post a Status
 
 ```bash
-curl -sS -X POST "https://your.instance/api/v1/statuses" \
+curl -sS -X POST "https://your-instance.example/api/v1/statuses" \
   -H "Authorization: Bearer $TOKEN" \
   -F "status=Your post text here" \
   -F "visibility=public"
@@ -83,7 +83,7 @@ curl -sS -X POST "https://your.instance/api/v1/statuses" \
 ### Upload Media
 
 ```bash
-curl -sS -X POST "https://your.instance/api/v1/media" \
+curl -sS -X POST "https://your-instance.example/api/v1/media" \
   -H "Authorization: Bearer $TOKEN" \
   -F "file=@/path/to/image.png" \
   -F "description=Alt text for accessibility"
@@ -97,13 +97,13 @@ For images, always include `description` (alt text) when known.
 
 ```bash
 # 1. Upload
-MEDIA_ID=$(curl -sS -X POST "https://your.instance/api/v1/media" \
+MEDIA_ID=$(curl -sS -X POST "https://your-instance.example/api/v1/media" \
   -H "Authorization: Bearer $TOKEN" \
   -F "file=@/path/to/image.png" \
   -F "description=Alt text" | python3 -c "import sys,json; print(json.load(sys.stdin)['id'])")
 
 # 2. Post with media
-curl -sS -X POST "https://your.instance/api/v1/statuses" \
+curl -sS -X POST "https://your-instance.example/api/v1/statuses" \
   -H "Authorization: Bearer $TOKEN" \
   -F "status=Check out this image!" \
   -F "media_ids[]=$MEDIA_ID"
@@ -115,13 +115,13 @@ Post the first status, capture its `id` from the JSON response, then post each s
 
 ```bash
 # First post
-STATUS1=$(curl -sS -X POST "https://your.instance/api/v1/statuses" \
+STATUS1=$(curl -sS -X POST "https://your-instance.example/api/v1/statuses" \
   -H "Authorization: Bearer $TOKEN" \
   -F "status=Thread part 1/3")
 ID1=$(echo "$STATUS1" | python3 -c "import sys,json; print(json.load(sys.stdin)['id'])")
 
 # Reply (part 2)
-STATUS2=$(curl -sS -X POST "https://your.instance/api/v1/statuses" \
+STATUS2=$(curl -sS -X POST "https://your-instance.example/api/v1/statuses" \
   -H "Authorization: Bearer $TOKEN" \
   -F "status=Thread part 2/3" \
   -F "in_reply_to_id=$ID1")
@@ -133,7 +133,7 @@ ID2=$(echo "$STATUS2" | python3 -c "import sys,json; print(json.load(sys.stdin)[
 ### Post a Poll
 
 ```bash
-curl -sS -X POST "https://your.instance/api/v1/statuses" \
+curl -sS -X POST "https://your-instance.example/api/v1/statuses" \
   -H "Authorization: Bearer $TOKEN" \
   -F "status=What's the best?" \
   -F "poll[options][]=Option A" \
@@ -146,7 +146,7 @@ curl -sS -X POST "https://your.instance/api/v1/statuses" \
 ### Schedule a Post
 
 ```bash
-curl -sS -X POST "https://your.instance/api/v1/statuses" \
+curl -sS -X POST "https://your-instance.example/api/v1/statuses" \
   -H "Authorization: Bearer $TOKEN" \
   -F "status=This is a scheduled post" \
   -F "scheduled_at=2026-06-24T09:00:00.000Z"
@@ -154,13 +154,34 @@ curl -sS -X POST "https://your.instance/api/v1/statuses" \
 
 Must be at least 5 minutes in the future. Use UTC ISO 8601 format.
 
+**Scheduled-post workflow (helper script):**
+1. Write the draft to a file (same escaping rules as posting).
+2. Convert the user's local time to UTC before passing `--scheduled-at` —
+   the flag takes UTC only. With zoneinfo:
+   `datetime(2026,6,24,9,0, tzinfo=ZoneInfo('America/New_York')).astimezone(timezone.utc)`.
+3. Dry-run first: `python3 scripts/mastodon_post.py --status-file /tmp/post.txt --scheduled-at <UTC> --dry-run`
+   (prints the normalized char count and the schedule time, posts nothing).
+4. Confirm with the user (one-question clarify), then run without `--dry-run`.
+5. Verify by reading back `GET /api/v1/scheduled_statuses?limit=20` (stdlib
+   urllib works) — confirm the post id and `scheduled_at` match. The status
+   text lives under `params['text']`, NOT `params['status']` (a KeyError there
+   is a script bug, not a failed schedule). Scheduled posts have no URL until
+   they go live; report the scheduled post ID, not a link.
+6. Read the FULL scheduled list, not just the new entry. If another queued
+   post lands within a few hours on the same topic, flag it to the user —
+   two near-identical-topic posts firing close together reads as a mistake
+   unless the user wants a themed block. Offer to reschedule one.
+
+`--status-file` handles dollar signs ($200 million, $10k) fine — the
+bash-eats-$ problem only affects the `--status "..."` flag path.
+
 ### Edit a Status
 
 Mastodon supports editing existing posts via PUT (not POST). Same params as
 creating, but overwrites the status content.
 
 ```bash
-curl -sS -X PUT "https://your.instance/api/v1/statuses/$STATUS_ID" \
+curl -sS -X PUT "https://your-instance.example/api/v1/statuses/$STATUS_ID" \
   -H "Authorization: Bearer $TOKEN" \
   -F "status=Edited text here"
 ```
@@ -172,23 +193,39 @@ issue as posting — use the helper script or a small Python script with
 `requests.put()` for anything beyond a single line. Example:
 
 ```python
-import requests
+import requests, os
 TOKEN = open(os.path.expanduser("~/.hermes/secrets/mastodon_token")).read().strip()
 resp = requests.put(
-    f"https://your.instance/api/v1/statuses/{STATUS_ID}",
+    f"https://your-instance.example/api/v1/statuses/{STATUS_ID}",
     headers={"Authorization": f"Bearer {TOKEN}"},
     data={"status": new_text},
 )
-# 200 = success, response has id+url
+# 200 = success, response has id+url. For a NEW post the same shape works with
+# requests.post(... , data={"status": text, "visibility": "public"}).
 ```
 
 Always check character count with URL normalization before editing,
 same as for new posts (max 1989).
 
+**Editing replaces attachments too.** Passing `media_ids[]` on the PUT
+swaps the attachment set; omitting it keeps the existing media. To replace
+an image: upload the new one first (with its own alt text), then PUT with
+`data={"status": new_text, "media_ids[]": [new_id]}` (one request can carry
+both). Read the response back — `media_attachments` shows which image is
+attached and `edited_at` confirms the edit landed. Verify with an
+unauthenticated GET of the public status URL too (HTTP 200), since that is
+what readers hit.
+
+**Edit instead of leaving stale numbers.** If a post published facts about
+a site/artifact that has since changed (counts, dates, versions), update
+the post in place via PUT rather than letting it contradict the live
+thing — readers who click through will see the mismatch. Refresh any
+screenshot too: an image showing the old number is part of the claim.
+
 ### Delete a Status
 
 ```bash
-curl -sS -X DELETE "https://your.instance/api/v1/statuses/$STATUS_ID" \
+curl -sS -X DELETE "https://your-instance.example/api/v1/statuses/$STATUS_ID" \
   -H "Authorization: Bearer $TOKEN"
 ```
 
@@ -198,7 +235,7 @@ To see replies to a post (its ancestors and descendants in the conversation
 thread), use the context endpoint:
 
 ```bash
-curl -sS "https://your.instance/api/v1/statuses/$STATUS_ID/context" \
+curl -sS "https://your-instance.example/api/v1/statuses/$STATUS_ID/context" \
   -H "Authorization: Bearer $TOKEN"
 ```
 
@@ -214,11 +251,11 @@ may take time to federate.
 ### Get User's Own Recent Posts
 
 ```bash
-curl -sS "https://your.instance/api/v1/accounts/verify_credentials" \
+curl -sS "https://your-instance.example/api/v1/accounts/verify_credentials" \
   -H "Authorization: Bearer $TOKEN" | python3 -c "import sys,json; print(json.load(sys.stdin)['id'])"
 
 # Then fetch statuses
-curl -sS "https://your.instance/api/v1/accounts/$ACCOUNT_ID/statuses?limit=10" \
+curl -sS "https://your-instance.example/api/v1/accounts/$ACCOUNT_ID/statuses?limit=10" \
   -H "Authorization: Bearer $TOKEN"
 ```
 
@@ -247,15 +284,39 @@ curl -sS "https://your.instance/api/v1/accounts/$ACCOUNT_ID/statuses?limit=10" \
 3. Post each subsequent status with `in_reply_to_id`
 4. Confirm with URL of first post
 
+### Reply to a Question Forwarded as a Bare URL
+
+When the user pastes a Mastodon status URL with no other instruction, the ask is: answer it
+publicly in-thread from their account. A question directed at them in a reply to their own post
+is the clearest case; post the reply rather than drafting for review.
+
+1. Resolve the URL to the LOCAL status ID first. `in_reply_to_id` must be the ID as known on
+   your-instance.example; a remote post's own ID in its URL is invalid there. Find it via the
+   notifications API, `search`, or `GET /api/v1/statuses/<local_id>` and confirm the `uri`
+   matches the remote URL before replying.
+2. Verify the technical facts from primary sources (source code, changelogs, official docs) —
+   not blog posts — before posting a public answer under the user's name. Curl every URL you
+   plan to cite; only include ones that return 200.
+3. Mention the asker with the FULLY-QUALIFIED address (`@user@domain`). A bare `@user` in reply
+   text renders as plain text with no mention anchor and never federates a mention. Replying
+   alone notifies the parent author, but if the mention matters, only the domain-qualified form
+   produces it. Adding a mention via a PUT edit does fire the mention notification.
+4. Verify after posting: response `in_reply_to_id` matches the parent, `mentions` contains the
+   fully-qualified acct, and the public URL returns 200 unauthenticated.
+
 ### Research → Informational Post
 
 For "research X and post about it on Mastodon" tasks (a recurring pattern):
 
-1. **Batch parallel web_search calls** (3 queries from different angles) to gather facts, statistics, and source URLs
-2. **Draft the post** following Formatting Rules: emoji hook first line, plain text, one source URL per major claim, 2-3 hashtags at the end. Keep under 1989 normalized chars (URLs = 23 chars each).
-3. **Dry-run with the helper script**: `python3 scripts/mastodon_post.py --status "..." --dry-run`. This prints the normalized char count, so **no separate Python char-counting script is needed** before this step.
-4. **Post** (same command without `--dry-run`) and capture the URL from the response.
-5. **Return a summary** to the user with source links for verification (tables work well on Telegram).
+1. **Scrape the source first if it is social media.** For TikTok sources: use the `nanogpt-tiktok` skill (its CLI scraper, not a browser — recommended/fed content on the same page gets misattributed). The scraper JSON's top-level `text` field is the caption and may be a teaser, while the full spoken transcript lives in `items[0].videoMeta.subtitleLinks[0].tiktokLink` — fetch that VTT with stdlib urllib, then strip the WEBVTT header, timestamp lines, and consecutive duplicate cues before reading. Write the transcript to the scratch dir (`~/.hermes/cache/scratch`), not a workspace variable path.
+
+2. **Batch parallel web_search calls** (3 queries from different angles) to gather facts, statistics, and source URLs. If the source material is a social post or video (TikTok shortlink, viral tweet, etc.), scrape it with the matching platform skill (e.g. `nanogpt-tiktok` for TikTok URLs; NEVER load the URL in a browser - recommended/fed content on the same page gets misattributed) to get the caption and transcript, then verify its claims against news/primary sources before drafting. Treat the creator's assertions as claims to check, especially causal-motive claims - political commentary routinely hardens a sourced inference into a stated fact. When numbers disagree between the creator and the sources (or between sources), state the sourced version with the appropriate hedge ("on track to" vs "already beat") rather than the creator's stronger claim.
+3. **Save research notes to the Obsidian vault** (`# Topic Name.md`: summary, key facts, sources) before drafting — the user expects the notes to survive the session.
+
+4. **Draft the post** following Formatting Rules: emoji hook first line, plain text, one source URL per major claim, 2-3 hashtags at the end. Keep under 1989 normalized chars (URLs = 23 chars each). Before listing a source URL, curl it: a link that returns 403 (bot wall) or a redirect loop is dead weight for readers and undermines the post. When the canonical page is bot-walled, swap in a syndicated copy of the same wire story that returns 200 and carries the claim you cite.
+5. **Show the user the full draft and confirm before posting** unless they gave exact text or the task is an automated/cron job. A one-question clarify ("post as-is / edit first") is enough. Once the user says post ("Post it", "ship it"), post immediately — do not re-confirm a draft they just approved.
+6. **Post** via the helper script (`--status-file draft.txt --dry-run` first prints the normalized char count, so no separate counting script is needed) or, simpler for a one-shot, `execute_code` with `requests.post` — it does count-check, assertion, and posting in one script with no shell-escaping exposure. Capture the URL from the response.
+7. **Return a summary** to the user with the live URL and source links for verification.
 
 ## Formatting Rules (User Preferences)
 
@@ -269,7 +330,7 @@ For "research X and post about it on Mastodon" tasks (a recurring pattern):
 - Start with a relevant emoji
 - Write a punchy hook as the first line (no bold — just make the text itself compelling)
 - Include 2-3 relevant hashtags at the end (e.g., #science #nature #history)
-- When sharing a blog post link: post a 1-2 sentence headline + the link only. Do NOT post a condensed version of the blog post content alongside the link.
+- When sharing a blog post link: post a 1-2 sentence headline + the link only. Do NOT post a condensed version of the blog post content alongside the link. This rule does NOT extend to announcements of Jason's own projects: a release/update post for his own site or app follows the FeedEcho release shape — headline, a short detail paragraph (the actual new items), the link, 2-3 hashtags — and can carry a screenshot of the change with alt text.
 - When posting factual content (interesting facts, research findings, trivia), include at least one source URL for verification. URLs count as 23 chars each toward the 1989 limit — account for this when counting.
 - Keep posts shorter and punchier than the same content for Telegram
 
@@ -280,12 +341,15 @@ Mastodon counts characters as Unicode code points. URLs are counted as 23 chars 
 ```python
 import re
 text = "Your post text with a link https://example.com"
-# Replace URLs with 23-char placeholder for counting
+# Replace URLs AND fully-qualified @mentions with 23-char placeholders for counting
 normalized = re.sub(r'https?://\S+', 'x' * 23, text)
+normalized = re.sub(r'@[A-Za-z0-9_]+@[A-Za-z0-9.\-]+', 'x' * 23, normalized)
 count = len(normalized)
+# A bare @user (no domain) counts at its literal length; only the domain-qualified
+# form gets the 23-char mention rate.
 ```
 
-## Instance Rules (your.instance)
+## Instance Rules (your-instance.example)
 
 Be aware of these when posting on behalf of the user:
 1. Sexually explicit or violent media must be marked sensitive
@@ -370,19 +434,53 @@ python3 scripts/mastodon_reauthorize.py --code YOUR_CODE
 
 This replaces `~/.hermes/secrets/mastodon_token` with a token from the "Mastodon Web" app — future posts will show "via Mastodon Web" instead of "via Hermes Agent". The old token is lost; the old app registration is backed up with a `.json.old` suffix.
 
+## Pruning follows (`scripts/follow_prune.py`)
+
+Stdlib-only, four subcommands, each with `--dir RUN` (a private directory holding review.csv, state.json and unfollowed.jsonl). Tests:
+`python3 -m unittest -v test_follow_prune` in `scripts/` (mocked API: policy, lookups, check, and the apply loop incl. canary failure, resume, STOP, failure streak).
+
+1. `build` (read-only): reads the follow list (`/accounts/:id/following`, Link pagination, newest first; each account already carries
+   `last_status_at`, `moved` and `locked`), probes every remote server once (`/.well-known/nodeinfo`, two passes), reads relationships for the
+   candidates and every list, and writes review.csv with an `action` (unfollow or keep) and a `reason` per row.
+2. `check` (read-only; `apply` refuses to run the silent group without it): asks each selected account's own server
+   (`/api/v1/accounts/lookup`, one request at a time per server, 1.2 s apart because mastodon.social allows about 1 a second) when it last posted and
+   flips any row that posted since the line to keep. The largest server (150+ accounts) sets the run time, about 3 minutes.
+3. `apply --yes`: unfollows the rows marked `unfollow` in batches (default 25, 1.5 s between calls, 40 s between batches). A canary batch of 5
+   goes first and is re-checked through `/accounts/relationships`. Resumable from unfollowed.jsonl; waits when `X-RateLimit-Remaining` drops under
+   60; stops on 8 failures in a row or when a file named STOP appears in RUN. Run it detached with `systemd-run --user --unit=follow-prune-apply
+   --collect -p StandardOutput=append:RUN/apply.log ...` (a plain background process dies at turn end). The server re-probe of the unreachable
+   group takes about 2 minutes before the first call; an account whose server answers again is kept, and its review.csv row says so.
+4. `verify`: re-reads the follows, compares with the plan, and writes undo-following.csv, which Mastodon's own Import (Following list, Merge) restores.
+   Use a fresh RUN directory per round: each round gets its own log, plan and undo file.
+
+Policy lives in `decide()`; edit review.csv between build and apply to override any row. Selected: remote accounts on a server that never
+answered and silent 180+ days, or silent 730+ days on a live server. Always kept: locked (an unfollow needs their approval to undo), moved,
+suspended. For the silent live-server group also kept: mutuals, members of any list (an unfollow silently removes the account from lists),
+endorsed, noted, bell on, and the newest 250 follows. Local your-instance.example members are never candidates.
+
+Facts worth knowing: the token is shared with the signup and report cron jobs, so the 300 calls per 5 minutes budget is shared (`GET
+/oauth/token/info` lists the token's scopes). Silent mutuals were over half of the silent group on Jason's list (360 of 647), so that protection
+is the biggest lever. Check the selection against the accounts' own servers before applying (`GET https://<server>/api/v1/accounts/lookup?acct=<user>`):
+1 of 270 selected accounts had a recent post the instance had missed (round 2: 2 of 743).
+
+Widening a round: rebuild with `build --silent-days 365 --prune-mutuals` instead of flipping rows in the CSV. The first round's policy returned
+early for the 1-2 year group, so those rows had never been run through the protections; a rebuild re-evaluates every protection for the whole
+group (locked, lists, notes, bell, moved, recent follows) and only drops the mutual one. On Jason's list the silent mutuals were 514 of 743
+selected accounts, and a rebuild also refreshes the relationships, lists and server probe, which go stale within the hour.
+
 ## Pitfalls
 
 - **No emdashes.** The user explicitly prohibits emdash (—) characters in Mastodon posts. Use regular dashes, commas, or colons. This is a hard rule, not a suggestion.
 - **No markdown.** Don't use `**bold**`, `*italic*`, or `# headers` in Mastodon posts. They render as literal characters, not formatting.
 - **Always verify the post succeeded.** Check the response JSON for an `id` and `url` field. If the response contains an `error` key, the post failed.
-- **Character counting with URLs.** A long URL only counts as 23 chars. Don't reject a post as too long just because a URL is long — normalize first.
+- **Character counting with URLs.** A long URL only counts as 23 chars. Don't reject a post as too long just because a URL is long — normalize first. Fully-qualified @user@domain mentions also count as 23 chars each.
 - **Media upload is a separate step.** You must upload media first, get the `id`, then reference it in the status post. You cannot embed media in a single call.
 - **`media_ids[]` uses array notation.** In curl, use `-F "media_ids[]=$ID1" -F "media_ids[]=$ID2"` for multiple attachments. Each one is a separate `-F` flag.
 - **Scheduled posts don't appear immediately.** If `scheduled_at` is set, the response contains `scheduled_at` instead of `url`. The post won't appear in the timeline until the scheduled time.
 - **Rate limits.** The API allows 300 posts per 30 minutes. For bulk posting, space requests out.
 - **Visibility can't be changed after posting.** Choose the right visibility upfront.
 - **Instance rules prohibit AI music and selling AI art.** Don't post AI-generated music content.
-- **OAuth endpoints are at the root path.** `/oauth/authorize` and `/oauth/token` live at `https://your.instance/oauth/…`, NOT under `/api/v1/`. The `/api/v1/` prefix is only for the REST API (statuses, media, accounts, etc.).
+- **OAuth endpoints are at the root path.** `/oauth/authorize` and `/oauth/token` live at `https://your-instance.example/oauth/…`, NOT under `/api/v1/`. The `/api/v1/` prefix is only for the REST API (statuses, media, accounts, etc.).
 - **Authorization codes are single-use.** If token exchange succeeds but verification fails, you cannot retry with the same code — you need a fresh authorization. Always save the token before verifying, or handle failures without losing it.
 - **"via" label is OAuth app name, not User-Agent.** Changing the User-Agent header does not affect what client Mastodon displays on posts. To change the label, re-register the OAuth app with the desired `client_name` and swap the token.
 - **Shell escaping kills multiline posts.** Raw `curl` in terminal breaks badly when the post contains multiline text, emoji, smart quotes, or special characters. `$()` command substitution, nested quotes, and newlines in `-F` arguments cause syntax errors. **For any post that isn't a simple single-line string, use the helper script** (`scripts/mastodon_post.py --status "..."`) or write a small Python script to `/tmp/mastodon_post.py` and run it. Never try to craft a complex multiline curl command inline — it will waste multiple turns on escaping failures.

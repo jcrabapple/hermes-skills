@@ -127,7 +127,7 @@ connect-src 'self' https: wss: ws:;
 
 **Symptom:** `"Failed to construct 'URL': Invalid URL"` when building an OAuth redirect URL from the Instance entity.
 
-**Root cause:** The Mastodon API's `GET /api/v1/instance` returns `uri` as just the domain (e.g., `"your.instance"`) without `https://`. Using it directly in `new URL()` or string concatenation for an OAuth URL produces an invalid URL.
+**Root cause:** The Mastodon API's `GET /api/v1/instance` returns `uri` as just the domain (e.g., `"your-instance.example"`) without `https://`. Using it directly in `new URL()` or string concatenation for an OAuth URL produces an invalid URL.
 
 **Fix:** Always normalize through a function that prepends `https://`:
 ```typescript

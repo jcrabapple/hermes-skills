@@ -1,6 +1,6 @@
 # Software Release Announcements (Mastodon)
 
-Pattern for announcing a versioned release of the user's projects (FeedEcho, rfeed,
+Pattern for announcing a versioned release of Jason's projects (FeedEcho, rfeed,
 pixelmark, etc.) on Mastodon. Worked example: FeedEcho v1.9.1 Bluesky release,
 465/1989 chars, posted 2026-08-20.
 

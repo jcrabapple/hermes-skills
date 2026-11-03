@@ -1,0 +1,36 @@
+# Day-Trip / City-Plan Research Playbook
+
+Workflow for ad-hoc trip plans (e.g. "plan an afternoon in X"). Order matters: hard closings first, then fill with soft events.
+
+## 1. Anchor on hard constraints before events
+- Pull every venue's closing / last-entry rule first (canyons, parks, museums, tour last-departure times). A hard 5 PM close can invalidate an otherwise perfect event; build the timeline outward from these before touching dinner or shows.
+- When the weather-risk window overlaps the only legal activity window (e.g. thunderstorm chance exactly during canyon hours), name the conflict in the plan and give a decision rule (radar check time, abort threshold) plus a verified same-week fallback day. Do not silently assume the weather is fine.
+
+## 2. Geocode and travel times
+- First question for any new plan: does Jason have a car? No car means selection by walk radius from the lodging (see §4); with a car use OSRM drive times below.
+- Pins: Nominatim `https://nominatim.openstreetmap.org/search?format=json&limit=4&q=...` with a custom User-Agent; sleep ~1.2s between queries. Nominatim often snaps an address to the nearest road segment — for trailheads/parks prefer coordinates quoted by an authoritative page over the geocoder's guess.
+- Drive times: OSRM `https://router.project-osrm.org/route/v1/driving/{lon},{lat};{lon},{lat}?overview=false` — returns miles and minutes in one batch call; batch all origin→destination pairs in one script.
+- OSRM's `foot` profile returns garbage times (a 0.4 mi walk can report 1 min). For walking distances use straight-line geodesic × ~1.2 and state "approximate walk".
+
+## 3. Weather
+- Use NWS gridpoints (find the grid once, then `api.weather.gov/gridpoints/{office}/{x},{y}/forecast`) and read BOTH the daily period text and the hourly product: the hourly precip labels ("Rain Showers Likely" vs "Chance Showers And Thunderstorms") and per-hour percentages can differ from the daily summary and change which hour is safest.
+- Sunset/twilight: prefer timeanddate's day table. Read the columns carefully — each twilight band has a morning Start and evening End; the evening civil-twilight END is the "dark by" time. A hand-rolled solar calculation can drift several minutes; don't publish its output over timeanddate's.
+
+## 4. Event verification
+- **Verify the weekday.** Aggregator listings (Eventbrite, city tourism calendars) can mislabel the day of week for a date. Compute the weekday in Python and cross-check the venue's own site before putting the event in the plan.
+- **Reconcile conflicting hours.** Directory listings often disagree on closing times for the same venue. Prefer the venue's own page or a major directory, and when two credible sources conflict, say so in the plan ("most listings say 10 PM, one says 2 AM") rather than picking silently.
+- **Timed-entry / free-requirement traps.** Free museum nights and similar often still require advance reservations with slot times, no-walkups, late-arrival cutoffs, and newly cashless policies — check the booking page itself and put these in the "book now" checklist, not just the itinerary. Note WHEN slots release (many museums open bookings on a rolling ~2-week window): if the visit date is outside the release window, say so and put "grab the slot on the release date" in the checklist instead of linking to empty inventory.
+- **Street-festival closure extent decides parking.** Verify the exact street closure extent from the event's own map/notice, not prose mentions: the closure bounds determine which garages stay reachable and which curb parking becomes a tow zone. Put "do not park on the closed street" in the plan explicitly.
+- **Car-free stays inside the walkable core: filter by walking distance from the lodging first.** When Jason has no car, the hotel is the center — compute straight-line distance (geodesic × ~1.2) from the hotel to every candidate stop and drop anything beyond a stated radius (~15-20 min walk) before filling the timeline; don't schedule any drive-leg legs at all. If a must-do attraction sits outside the radius, surface it as an explicit exclusion rather than stretching the plan around it.
+- **Weather-gated outdoor activity: pair it with a same-radius indoor backup.** For a short hike or any outdoor slot, state the decision rule (forecast check time, abort condition) in the itinerary and include a verified indoor alternative within the same walking radius as a labeled "backup plan" subsection — the backup must already be vetted (hours checked), not a vague "visit a museum".
+- **Off-core hotels: park once, walk the legs.** When the lodging is outside the walkable core, don't schedule a drive between each stop. Verify one free/long-limit central garage, drive there once, and shape the evening as walks radiating from that garage; drive only for the far anchors (hotel→garage, garage→hotel).
+- **When the trip's food scene is part of the ask, make cuisine-specific research its own pass.** Generic "where to eat" answers trend toward hotel-adjacent or upscale picks; if Jason asks for a specific cuisine (e.g. "legit Mexican"), search that cuisine's local-authentic tier first (market taquerias, family-run spots, local food-writer coverage) and add the upscale reservation option only as a labeled contrast. Compute drive times from the lodging with the same OSRM batch as attractions, mark unconfirmed hours per venue, and surface gaps in the page's "what I could not confirm" list — a restaurant's weekday hours are exactly the fact a page should admit it lacks rather than guess.
+- **Re-verify claims from your own earlier artifacts before reusing them.** Prior plan pages can contain wrong facts (a venue listed as two places when it's one institution, wrong tour times, wrong street-closure extent). Every line carried over from an old page gets re-checked against a live source.
+
+## 5. Search discipline
+- web_search has a per-turn cap (~50). Plan the query budget up front: prefer extracting the authoritative page (venue site, city calendar, park concessioner) over many thin searches, and batch independent searches 3-4 per call. If the cap trips, stop and work with what you have rather than rephrasing into the block.
+
+## 6. Deliverable
+- Match the established trip-site house style (the joshua-tree-weekend page: hero, stat strip, timeline, cards, checklist, sources) so sibling trip plans look like a family. Publish via here-now when the sibling was published.
+- If an older sibling page has errors, fix or flag them; don't silently leave two plans disagreeing.
+- **Editing a published trip page later: find the project dir first (`~/projects/<trip-name>/index.html`), then patch in place** — add a nav link for any new section, reuse the page's own component classes (`.evt`/`.when`/`.price-tag`/`.card`) so it reads as the same family, compute new drive times with the same OSRM method the page cites, and append new unknowns to both the "What I could not confirm" list and the sources paragraph. Keep a pre-edit backup in the scratch dir, run a quick tag-balance check before handing back, and state publish status explicitly (local edit vs republished) — the here-now publish URL lives in the project's `.herenow/state.json`.

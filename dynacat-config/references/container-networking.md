@@ -113,7 +113,7 @@ systemctl --user daemon-reload
 systemctl --user enable --now <service-name>.service
 ```
 
-## the user's Setup
+## Jason's Setup
 
 - Dynacat: Podman container `dynacat` on port 8081, pasta networking
 - Health API: Python stdlib HTTP server on port 8099, systemd user service `google-health-api.service`

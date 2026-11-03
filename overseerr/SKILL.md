@@ -8,6 +8,13 @@ tags: [media, plex, radarr, sonarr, automation]
 
 # Overseerr Media Request Workflow
 
+## Sonarr / Radarr (direct API)
+
+- `SONARR_URL`/`SONARR_API_KEY`, `RADARR_URL`/`RADARR_API_KEY` in `~/.hermes/.env` (also `~/dynacat/.env` for the dashboard calendar). API v3, header `X-Api-Key`. Sonarr 4.0.x, Radarr 6.3.x, both on the media server (51.81.84.54, no SSH from Aurora). Library is a cloud mount (root folders `/plex-media/tv`, `/movies` report ~72,000 TB free).
+- **Jason's rule (2026-10-11): never re-download anything already in the library.** All quality profiles have `upgradeAllowed: false` and media management `downloadPropersAndRepacks: doNotUpgrade` in both apps. The default profiles (Sonarr 'WEB-1080p', Radarr 'HD Bluray + WEB', id 7, TRaSH-style) had `cutoffFormatScore: 10000`, which is unreachable, so with upgrades on they re-grabbed endlessly (30 days: 233 Sonarr + 52 Radarr files replaced as 'Upgrade'). Don't re-enable upgrades without asking. A bad release on disk gets fixed with a manual search in the UI.
+- Verify the rule with a live search: `GET /api/v3/release?episodeId=<id with file>`; rejections must include "does not allow upgrades". `wanted/cutoff` counts do NOT change when upgrades are off; it's only a report.
+- Sabnzbd at `https://sabnzbd.totallylegit.video` (v5.1.x): `SABNZBD_URL`/`SABNZBD_API_KEY` in `~/.hermes/.env` (the key is masked in the *arr download-client config). Paths: incomplete `/incomplete-downloads`, complete `/downloads` (same mount in Sabnzbd and the *arr containers; subfolders `auto_import`, `failed_imports`, `incomplete`). Leftover check: `mode=history`, `mode=status&skip_dashboard=1` (`folders` = orphaned jobs), `mode=browse&name=<path>`, plus *arr `GET /api/v3/filesystem?path=/downloads/...&includeFiles=true`. *arr download clients have removeCompleted/removeFailed and autoRedownloadFailed on, so Sabnzbd history normally stays empty. As of 2026-10-11 Sabnzbd was paused indefinitely (`pause_int` 0, no warnings, apparently manual), with a 10 MB/s speed limit; don't resume without asking.
+
 Overseerr is a self-hosted media request manager that routes requests to Radarr (movies) and Sonarr (TV) for automated download management.
 
 **Credentials:** Requires OVERSEERR_URL and OVERSEERR_API_KEY in env.

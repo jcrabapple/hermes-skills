@@ -2,12 +2,12 @@
 name: contribscout
 description: "Use when looking for open-source contribution opportunities, finding repos where you can create visible value, or running a weekly contribution scan. Discovers, enriches, and analyzes GitHub repos for contribution fit."
 version: 1.0.1
-author: the user Crabtree
+author: Jason Crabtree
 license: MIT
 metadata:
   hermes:
     tags: [github, open-source, contributions, discovery, career, agent-tooling]
-    related_skills: [gh-cli, github-workflow, repo-discovery, github-trending]
+    related_skills: [github-workflow, repo-discovery, github-trending]
 ---
 
 # ContribScout

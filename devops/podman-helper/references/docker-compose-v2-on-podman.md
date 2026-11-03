@@ -242,7 +242,7 @@ postgres:
    curl -s http://localhost:8087/api/health
    curl -s -X POST http://localhost:8087/api/auth/login \
      -H "Content-Type: application/json" \
-     -d '{"identifier":"test@example.com","password":"wrong"}'
+     -d '{"identifier":"test@test.com","password":"wrong"}'
    # Should return HTTP 401 with "Invalid credentials" — not 500 or hang
    ```
 

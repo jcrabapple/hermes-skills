@@ -42,7 +42,7 @@ def parse_response(raw_bytes):
 
 def main():
     # Read API key
-    with open("~/.hermes/secrets/openrouter_api_key") as f:
+    with open("/var~.hermes/secrets/openrouter_api_key") as f:
         api_key = f.read().strip()
 
     input_data = "..." # Gather input

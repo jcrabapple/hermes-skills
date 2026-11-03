@@ -29,7 +29,7 @@ if not NANOGPT_API_KEY:
 NANOGPT_BASE_URL = 'https://nano-gpt.com/api/v1'
 EMBEDDING_MODEL = 'text-embedding-3-small'  # Best price/performance, 1536 dims
 
-OBSIDIAN_RESEARCH_DIR = os.path.expanduser("~/Documents/Obsidian Vault/Research")
+OBSIDIAN_RESEARCH_DIR = "~Documents/Obsidian Vault/Research"
 INDEX_FILE = "/tmp/ae_embedding_index.json"
 
 def get_embedding(text):

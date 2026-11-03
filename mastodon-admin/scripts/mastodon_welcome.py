@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Mastodon new user welcome bot for your.instance.
+"""Mastodon new user welcome bot for your-instance.example.
 
 Finds newly approved local accounts that haven't been welcomed yet,
-sends them a personalized DM with the welcome message from the user's
+sends them a personalized DM with the welcome message from Jason's
 Obsidian vault, and tracks welcomed users in a state file to avoid
 duplicate messages.
 
@@ -19,11 +19,11 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-INSTANCE = "your.instance"
+INSTANCE = "your-instance.example"
 API_BASE = f"https://{INSTANCE}/api/v1"
 TOKEN_FILE = os.path.expanduser("~/.hermes/secrets/mastodon_token")
 STATE_FILE = os.path.expanduser("~/.hermes/state/mastodon_welcomed.json")
-ADMIN_ACCOUNT_ID = "your-account-id"  # the user - skip welcoming yourself
+ADMIN_ACCOUNT_ID = "109423669136029020"  # Jason - skip welcoming yourself
 
 # Only welcome accounts created within this many days.
 # Prevents sending belated welcomes to old accounts that were never tracked.
@@ -67,7 +67,7 @@ SPAM_EMAIL_DOMAINS = {
 
 WELCOME_MESSAGE = """@{username} Welcome to DMV.Community! Glad to have you here!
 
-Check out the About page at https://your.instance/about, and the wiki at https://wiki.your.instance!
+Check out the About page at https://your-instance.example/about, and the wiki at https://wiki.your-instance.example!
 
 If you are new to Mastodon, I recommend reading Roma's Mastodon Starter Pack: https://blog.kizu.dev/my-mastodon-starter-pack/
 
@@ -82,32 +82,32 @@ def load_token():
 
 
 def api_request(endpoint, method="GET", fields=None):
+    """Make an API request via curl.
+
+    Cloudflare error 1010 blocks Python's urllib TLS fingerprint even with a
+    browser User-Agent. Curl's TLS stack passes the same bot check.
+    """
+    import subprocess
+
     url = f"{API_BASE}/{endpoint}"
     token = load_token()
-    headers = {"Authorization": f"Bearer {token}"}
-
+    cmd = ["curl", "-sS", "--max-time", "45", "-w", "\n%{http_code}",
+           "-X", method, "-H", f"Authorization: Bearer {token}",
+           "-H", "User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:132.0) Gecko/20100101 Firefox/132.0"]
     if fields:
-        boundary = uuid.uuid4().hex
-        body = b""
         for key, value in fields:
-            body += f"--{boundary}\r\n".encode()
-            body += f'Content-Disposition: form-data; name="{key}"\r\n\r\n'.encode()
-            body += f"{value}\r\n".encode()
-        body += f"--{boundary}--\r\n".encode()
-        headers["Content-Type"] = f"multipart/form-data; boundary={boundary}"
-        req = urllib.request.Request(url, data=body, headers=headers, method=method)
-    else:
-        req = urllib.request.Request(url, headers=headers, method=method)
+            cmd += ["--form-string", f"{key}={value}"]  # --form-string: literal value; -F would treat a leading @ (mention) as a file upload
+    cmd.append(url)
 
     try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            return json.loads(resp.read().decode()), resp.status
-    except urllib.error.HTTPError as e:
-        error_body = e.read().decode()
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+        body, separator, code = proc.stdout.rpartition("\n")
+        if not separator or not code.strip().isdigit():
+            return {"error": proc.stderr.strip() or proc.stdout[:500]}, 0
         try:
-            return json.loads(error_body), e.code
+            return json.loads(body), int(code)
         except json.JSONDecodeError:
-            return {"error": error_body[:500]}, e.code
+            return {"error": body[:500]}, int(code)
     except Exception as e:
         return {"error": str(e)}, 0
 

@@ -18,7 +18,7 @@ def slugify(text):
 
 def save_research(query, content, references):
     """Save research to Obsidian Research folder."""
-    vault_path = os.path.expanduser("~/Documents/Obsidian Vault/Research")
+    vault_path = "~Documents/Obsidian Vault/Research"
     
     # Ensure directory exists
     os.makedirs(vault_path, exist_ok=True)

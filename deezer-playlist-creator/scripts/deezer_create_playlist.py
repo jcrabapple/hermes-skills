@@ -19,6 +19,123 @@ import json
 import os
 import sys
 from difflib import SequenceMatcher
+from pathlib import Path
+
+# ── Jev match verification ───────────────────────────────────────────
+# The SequenceMatcher prefilter below is recall-tuned and famously lands
+# wrong-artist matches (documented: "Paradise" -> I Prevail, "Echoes" ->
+# Pink Floyd). Jev re-judges the viable candidates: same track, right
+# primary artist, original version — or NONE, which makes the track a MISS
+# instead of a wrong entry. Fail-open: on any Jev error/ambiguity the old
+# argmax pick stands. Kill switch: JEV_DEEZER_RANK=off.
+
+JEVRANK_ENABLED = os.environ.get("JEV_DEEZER_RANK", "on").strip().lower() not in {"off", "0", "false"}
+JEVRANK_MIN_PROB = float(os.environ.get("JEV_DEEZER_RANK_MIN_PROB", "0.6"))
+JEVRANK_TIMEOUT_S = float(os.environ.get("JEV_DEEZER_RANK_TIMEOUT_S", "10.0"))
+JEVRANK_MAX_CANDIDATES = 6
+JEVRANK_LOG = Path.home() / ".hermes" / "jev" / "deezer-match.jsonl"
+
+_JEVRANK_RULES = """Pick the Deezer track that is the intended recording. Signals:
+1. The performing artist must be the intended artist as the PRIMARY artist —
+   not another artist with the intended one only as a featured credit, and
+   not a cover, tribute, or karaoke version by anyone else.
+2. Version wording: if the intended track does not specify Live, Remix,
+   Acoustic, or Instrumental, prefer the candidate without those words.
+   If the intended track DOES specify a version, match it.
+3. Title should match the intended title; parenthesized extras that name a
+   different song context (radio edit is fine) count against.
+If no candidate is the intended recording, answer NONE rather than the
+least-bad candidate."""
+
+_jevrank_client = None
+
+
+def _get_jevrank_client():
+    global _jevrank_client
+    if _jevrank_client is not None:
+        return _jevrank_client
+    plugin_dir = Path.home() / ".hermes" / "plugins" / "hermes-jev"
+    if str(plugin_dir) not in sys.path:
+        sys.path.insert(0, str(plugin_dir))
+    from hermes_jev.client import JevClient  # type: ignore
+
+    key = os.environ.get("OPENROUTER_API_KEY", "")
+    if not key:
+        env_path = Path.home() / ".hermes" / ".env"
+        if env_path.exists():
+            for line in env_path.read_text().splitlines():
+                if line.startswith("OPENROUTER_API_KEY="):
+                    key = line.split("=", 1)[1].strip().strip("\"'")
+                    break
+    _jevrank_client = JevClient(api_key=key, timeout=JEVRANK_TIMEOUT_S)
+    return _jevrank_client
+
+
+def _log_jevrank(entry: dict) -> None:
+    import time
+
+    try:
+        JEVRANK_LOG.parent.mkdir(parents=True, exist_ok=True)
+        with open(JEVRANK_LOG, "a") as fh:
+            fh.write(json.dumps({**entry, "ts": time.strftime("%Y-%m-%dT%H:%M:%S%z")}) + "\n")
+    except OSError:
+        pass
+
+
+def jev_pick_match_sync(candidates: list[dict], title: str, artist: str) -> tuple:
+    """Sync Jev judgment over prefiltered candidates.
+
+    Returns (kind, payload) where kind is:
+      'pick'    — payload = candidate index in `candidates` (Jev-confident)
+      'miss'    — payload = (choice, prob): NONE or too-unclear; treat as no match
+      'fallback'— payload = reason: Jev unavailable/failed; caller uses old argmax
+    """
+    try:
+        client = _get_jevrank_client()
+        criteria = {}
+        for i, c in enumerate(candidates):
+            contributors = c.get("contributors") or []
+            artist_str = c["artist"] or "unknown"
+            if len(contributors) > 1:
+                artist_str += f" (all contributors: {', '.join(contributors[:5])})"
+            criteria[str(i + 1)] = f"{c['title']} — artist: {artist_str}"
+        criteria["NONE"] = "None of these is the intended recording."
+        result = client.system_one(
+            state={"intended_track": {"title": title, "artist": artist}},
+            questions={"match": {
+                "type": "choice",
+                "criteria": criteria,
+                "instructions": {
+                    "goal": f"Find the recording of '{title}' by {artist} among these Deezer search results.",
+                    "rules": _JEVRANK_RULES,
+                },
+            }},
+        )
+        answer = result.answers["match"]
+        choice = str(answer["choice"])
+        probs = answer.get("probabilities") if isinstance(answer.get("probabilities"), dict) else {}
+        prob = float(probs.get(choice, 0.0))
+        if choice == "NONE":
+            if prob >= JEVRANK_MIN_PROB:
+                return "miss", {"choice": choice, "prob": prob}
+            return "fallback", {"reason": f"NONE prob {prob:.2f} < {JEVRANK_MIN_PROB}"}
+        index = int(choice) - 1
+        if not 0 <= index < len(candidates):
+            raise ValueError(f"choice out of range: {choice!r}")
+        if prob < JEVRANK_MIN_PROB:
+            return "fallback", {"reason": f"pick prob {prob:.2f} < {JEVRANK_MIN_PROB}"}
+        return "pick", {"index": index, "choice": choice, "prob": prob}
+    except Exception as e:  # noqa: BLE001 - fail open to the fuzzy argmax
+        return "fallback", {"reason": f"jev error: {type(e).__name__}: {e}"}
+
+
+async def jev_pick_match(candidates: list[dict], title: str, artist: str) -> tuple:
+    return await asyncio.wait_for(
+        asyncio.to_thread(jev_pick_match_sync, candidates, title, artist),
+        timeout=JEVRANK_TIMEOUT_S + 5.0,
+    )
+
+# ── end Jev match verification ───────────────────────────────────────
 
 
 def get_arl():
@@ -71,6 +188,16 @@ def get_artist_name(node) -> str:
     return ""
 
 
+def get_contributors(node) -> list[str]:
+    """All contributor names, in order — gives Jev the primary-vs-feature signal."""
+    names = []
+    if hasattr(node, "contributors") and node.contributors:
+        for edge in node.contributors.edges:
+            if hasattr(edge.node, "name") and edge.node.name:
+                names.append(edge.node.name)
+    return names
+
+
 async def find_best_match(client, title, artist) -> dict | None:
     """Search Deezer for the best matching track. Returns {id, title, artist, link} or None."""
     query = f"{title} {artist}"
@@ -106,6 +233,7 @@ async def find_best_match(client, title, artist) -> dict | None:
                 "id": r_id,
                 "title": r_title,
                 "artist": r_artist,
+                "contributors": get_contributors(node),
                 "score": s,
                 "link": f"https://www.deezer.com/track/{r_id}",
             }
@@ -120,6 +248,30 @@ async def find_best_match(client, title, artist) -> dict | None:
 
     if best["score"] < 0.5:
         return None  # Too low confidence
+
+    # Jev match verification: re-judge the viable candidates (same track, right
+    # primary artist, right version) — or call it a miss. Fail-open to the
+    # fuzzy argmax on any error or ambiguous verdict.
+    viable = [c for c in scored if c["score"] >= 0.5][:JEVRANK_MAX_CANDIDATES]
+    if JEVRANK_ENABLED and viable:
+        try:
+            kind, payload = await jev_pick_match(viable, title, artist)
+        except Exception as e:  # noqa: BLE001 - timeout etc.
+            kind, payload = "fallback", {"reason": f"jev wait failed: {type(e).__name__}: {e}"}
+        if kind == "pick":
+            pick = viable[payload["index"]]
+            pick["match_method"] = "jev"
+            _log_jevrank({"query": f"{title} — {artist}", "action": "jev-pick",
+                          "picked": f"{pick['title']} — {pick['artist']}",
+                          "prob": payload["prob"], "fuzzy_best": f"{best['title']} — {best['artist']}"})
+            return pick
+        if kind == "miss":
+            _log_jevrank({"query": f"{title} — {artist}", "action": "jev-miss",
+                          "choice": payload["choice"], "prob": payload["prob"],
+                          "fuzzy_best": f"{best['title']} — {best['artist']}"})
+            return None  # wrong match refused: report as a miss, not a wrong entry
+        _log_jevrank({"query": f"{title} — {artist}", "action": "fallback",
+                      "reason": payload.get("reason", "")})
 
     return best
 

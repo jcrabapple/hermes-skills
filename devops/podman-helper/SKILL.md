@@ -309,8 +309,8 @@ On immutable systems, you're likely running rootless:
 podman run -d --name hermes-gateway \
   --restart=unless-stopped \
   -p 8501:8501 \
-  -v ~/.hermes:~/.hermes:Z \
-  -e HERMES_HOME=~/.hermes \
+  -v ~/.hermes:/home/user/.hermes:Z \
+  -e HERMES_HOME=/home/user/.hermes \
   hermes-agent:latest
 ```
 
@@ -436,4 +436,57 @@ Use this skill when:
 - Generating systemd units for service integration
 
 For complex multi-container setups, consider delegating to a subagent with this skill loaded.
-SKILL_EOF; __hermes_rc=$?; printf '__HERMES_FENCE_a9f7b3__'; exit $__hermes_rc
+
+## Known host issue: pasta "Couldn't open flow specific socket: Address already in use"
+
+On aurora, rootless pasta gives every container netns the SAME ephemeral range as the
+host (32768-60999). cloudflared runs ~19 tunnels whose QUIC edge sockets bind wildcard
+`*:PORT` in that range. When a container allocates a UDP source port that a cloudflared
+socket already holds, pasta cannot bind the host-side flow socket, drops the datagram
+(journal: `Flow N (UDP flow): Couldn't open flow specific socket` + `Dropping datagram
+with no flow TAP <hostIP>:<port> -> 169.254.1.1:53`), and aardvark-dns logs
+`dns request got empty response` 1-2s later. Steady state was ~28 drops/hour; clients
+retry so impact is sporadic DNS latency, not outage.
+
+Fix (applied 2026-11-01): shift every container netns to a disjoint range
+(`10240 30239`). Topology traps discovered during the fix, all of which bite:
+- pasta PROCESSES run in the HOST netns; `nsenter -t <pasta-pid> -n` enters the
+  host, not the guest. Do not use pasta pids to reach guest netns's.
+- netns files under /run/user/1000/netns and
+  /run/user/1000/containers/networks/rootless-netns do NOT stat to matching
+  /proc/*/ns/net inodes; inode matching finds nothing.
+- Root CANNOT setns into a rootless-owned netns directly (`Operation not
+  permitted`); enter the owning user namespace first:
+  `nsenter -t <pid-running-in-the-netns> -U -n sysctl ...`
+- Working sweep: `lsns -t net -n --output NS,PID`, skip the init net (compare
+  readlink /proc/1/ns/net), nsenter -U -n each example pid. This skill ships the
+  sweep as `scripts/podman-netns-portrange.sh` — install it to
+  /usr/local/sbin with a NOPASSWD sudoers entry scoped to the exact script path
+  (`jason ALL=(root) NOPASSWD: /usr/local/sbin/<script>`; a directory or
+  wildcard grant is rejected on principle) plus a user
+  podman-netns-portrange.{service,timer} firing every minute, because netns are
+  recreated on every container restart and the guard must outlive the session.
+- Verify the sweep by reading the range INSIDE each container:
+  `podman exec <c> cat /proc/sys/net/ipv4/ip_local_port_range` (expect
+  `10240 30239`) and by allocating a fresh UDP socket in a container to confirm
+  the source port. SKIP `--network host` containers — they share the host netns
+  and must keep the host range (`podman inspect <c> --format
+  '{{.HostConfig.NetworkMode}}'` first).
+- Silent-failure trap: guard scripts must be loudly verified on first install.
+  An old `lsns` rejects `--no-headings` (wants `-n`/`--noheading`), and the
+  sweep's `|| true` swallowed the parse error so it reported success while doing
+  nothing. Run the sweep once with the error channel visible, then confirm one
+  guest range before trusting the timer.
+Persistence: /usr/local/sbin/podman-netns-portrange.sh + sudoers NOPASSWD entry +
+user units podman-netns-portrange.{service,timer} (re-applies every minute; netns
+are recreated on container restart). Sudo timestamps do NOT persist across Hermes
+terminal calls: batch every nsenter into a single `sudo sh -c`.
+
+**The sudo approval gate times out, and it eats the install step.** On 2026-11-01 two
+separate `sudo` install attempts in this same fix both ended in "approval gate timed out"
+(the gate asks for confirmation and expires while nobody is at the keyboard), so the
+persistence layer was never installed in that session even though the live fix worked.
+Plan for it: stage the script with `write_file`, verify it with a non-root dry run, and
+hand Jason the exact one-line install command to paste — or run it under `systemd-run
+--user` if the profile has passwordless privileges already scoped to that path. Do not
+burn turns retrying `sudo`; each retry costs the same timeout.

@@ -1,6 +1,13 @@
 ---
-name: Job Description Analyzer
+name: job-description-analyzer
 description: Analyze job postings, calculate match scores, identify gaps, and create application strategy
+version: 1.0.0
+author: Hermes Agent
+license: MIT
+metadata:
+  hermes:
+    tags: [resume, job-analysis, match-score, application-strategy]
+    related_skills: [tailored-resume-generator, resume-workflow-orchestrator]
 ---
 
 # Job Description Analyzer

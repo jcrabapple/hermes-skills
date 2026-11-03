@@ -58,7 +58,7 @@ Blog posts and social media posts should be **informational explainers**, not ad
 
 ## Humanizer Pass (Required After Drafting)
 
-After writing and before delivering, load the `humanizer` skill and run its 31-pattern anti-AI checklist on the draft. The humanizer skill covers everything in the Banned Patterns section below plus deeper patterns: copula avoidance, significance inflation, superficial -ing endings, negative parallelisms, rule-of-three overuse, elegant variation, false ranges, persuasive authority tropes, didactic disclaimers, unnatural definitions, and more.
+After writing and before delivering, de-slop the draft with the `writing` skill in `edit` mode (minimum effective edits), then verify with its deterministic lint gate: `~/.omp/agent/skills/writing/scripts/lint.sh draft.md` — exit 0 means clean, exit 1 means findings remain and must be fixed before delivery. Code fences and inline code are automatically masked. The lint gate catches the pattern half (vocabulary, openers, copula avoidance, parallelisms, em dashes); the manual checklist below covers what a linter cannot measure — voice, personality, rhythm — so still run it after the lint pass is clean. The `humanizer` skill remains the deeper reference for patterns the lint gate misses: copula avoidance, significance inflation, superficial -ing endings, negative parallelisms, rule-of-three overuse, elegant variation, false ranges, persuasive authority tropes, didactic disclaimers, unnatural definitions, and more.
 
 Focus especially on:
 - Remove AI vocabulary (crucial, delve, pivotal, tapestry, vibrant, landscape, etc.)
@@ -243,6 +243,20 @@ When the post has actionable advice (health, consumer, practical tips), present 
 **Include a bottom line.**
 End with a single-sentence takeaway that captures the core finding. Not a summary of everything said — the one thing the reader should remember.
 
+## Personal Blog Posts (prose.sh pipeline)
+
+The user's personal blog is plain .md files rsynced to prose.sh. Drafts live in the Obsidian vault at `Blog/<title>.md`, and the user reviews them there before publishing. This is a different class from research/report posts: the source material is the user's own ops work.
+
+Workflow:
+1. **Read a finished post from `~/blog/` first** to match voice and header format (`# Title` + `*Date · Tags: ...*` line, `##` sections, no frontmatter in published files). Match that, not generic blog style.
+2. **Source facts from artifacts, not memory:** runbooks, plan docs, and journal logs from the ops session. Every number (sizes, timings, counts) must come from one of those. **Do not state specifics you cannot source — no estimated downtime presented as fact, no invented audience/server counts, no "nobody noticed"-style unverifiable color.** Replace with the plan's budgeted figure, a range, or cut it.
+3. **Draft into `Blog/<title>.md` in the vault** with YAML frontmatter (`title`, `tags` including `blog` and `draft`, `status: draft`). Then append the note to the vault's `Blog/Blog MOC.md` notes list (keep list alphabetical) with a one-line summary marked `(draft)`.
+4. **Redact by default:** internal IPs, subnets, hostnames, and anything that reveals why a third party blocked the user (e.g. name the relay workaround, not the blocking service's judgment). Past mistakes on old infrastructure get softened to "a couple of shortcuts I'm not proud of" unless the user asks otherwise.
+5. **Flag assumptions in the reply, not the draft:** anything the agent guessed (reason for the migration, whether a service was cancelled, real downtime) goes in a short "check these before publishing" list after the draft, with the draft left neutral. Do not silently pick a plausible reason and bake it in.
+6. Publish later is the user's call; only rsync to prose.sh when asked (file renamed to a kebab-case slug first).
+
+Pitfall: the humanizer lint script takes text as an argument, not a file path — read the draft and pass its content (`python3 .../slop_clean.py --detect "$(cat draft.md)"`).
+
 ## Post-Publication Corrections (Blog + Social)
 
 When the user asks to review replies to a published post and verify corrections:
@@ -263,6 +277,7 @@ When the user asks to review replies to a published post and verify corrections:
 
 Before delivering:
 
+- **Lint gate (hard requirement):** run `~/.omp/agent/skills/writing/scripts/lint.sh <draft-file>` and fix every finding. Exit 0 or don't deliver. Suppress a detector with `--off <name>` only for a flagged phrase that is intentional (e.g. `./skills/writing/scripts/lint.sh --off colon-triple draft.md`).
 - factual claims are backed by provided sources
 - generic AI transitions are gone
 - the voice matches the supplied examples

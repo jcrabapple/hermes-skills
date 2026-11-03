@@ -20,17 +20,17 @@ hermes backup -q (quick state snapshot) → snapshot dir (~2.1 GB, includes stat
                                     ↓
                     staged to staging dir (state.db filtered out)
                                     ↓
-                    manual copy of skills/ (~93 MB) into staging
+                    manual copy of skills/ (~60 MB, excl .curator_backups)
                                     ↓
-                            tar.gz repackaging (with tar_filter)
+                    tar.gz repackaging (excludes .curator_backups)
                                     ↓
-                            SHA256 checksum + archive test-read
+                    SHA256 checksum + archive test-read
                                     ↓
-                            git commit + push to GitHub
+                    git commit + push to GitHub (no LFS, <100 MB)
                                     ↓
-                            7-day .tar.gz retention + stale .zip cleanup
+                    7-day .tar.gz retention + stale .zip cleanup
                                     ↓
-                            Telegram delivery (cron job, deliver=telegram)
+                    Telegram delivery (cron job, deliver=telegram)
 ```
 
 ## Key Design Decisions
@@ -45,11 +45,11 @@ The script now uses `hermes backup -q` (quick state snapshot) instead of the ful
 1. `hermes backup -q --label nightly` creates a state snapshot directory containing critical state files (config.yaml, .env, auth.json, state.db, cron/, gateway state, channel directory, pairing info)
 2. Script parses the snapshot ID from stdout: `"State snapshot created: 20260526-114039"`
 3. Files are copied from the snapshot directory to staging, filtering out state.db (2.1 GB, rebuildable)
-4. `skills/` (~93 MB) is manually copied into staging since `--quick` doesn't include it
+4. `skills/` (~154 MB as of Aug 2026, mostly `.curator_backups/` snapshots) is manually copied into staging since `--quick` doesn't include it. **`.curator_backups/` is excluded** (4 weekly snapshots of the entire skills dir at ~24 MB each) — these are internal curator checkpoints, not recovery-critical. Excluding them dropped the archive from 146 MB to 30 MB.
 
 ### Selective Extraction
 
-The quick snapshot includes `state.db` (~2.1 GB) but `_should_extract()` filters it out BEFORE writing to staging — only ~93 MB (skills) + ~100 KB (configs/auth/cron) ends up in staging.
+The quick snapshot includes `state.db` (~2.1 GB) but `_should_extract()` filters it out BEFORE writing to staging — only skills (without curator_backups) + ~100 KB (configs/auth/cron/mnemosyne) ends up in staging.
 
 ### Filtered Out (and Why)
 
@@ -60,18 +60,19 @@ The quick snapshot includes `state.db` (~2.1 GB) but `_should_extract()` filters
 | `backups/` | ~2.3 GB | Already in git — recursive bloat |
 | `checkpoints/` | ~33 MB | Temporary snapshots |
 | `browser_screenshots/`, `audio_cache/`, `logs/` | ~8 MB | Caches, not recovery-critical |
+| `skills/.curator_backups/` | ~96 MB | Internal curator checkpoints, not needed for restore |
 
 ### Included (Critical for Recovery)
 
 - `config.yaml`, `.env`, `auth.json` — credentials and configuration
-- `skills/` — all installed skills (~93 MB)
+- `skills/` (without `.curator_backups/`) — all installed skills (~60 MB after exclusions)
 - `cron/` — job definitions (~52 KB)
-- `mnemosyne/` — memory DB (`data/mnemosyne.db` ~3 MB, backed up via SQLite online backup API so it's consistent with the live WAL) + `config.yaml`. `mnemosyne/models/` (657 MB embedding weights) is excluded — re-downloadable. Added 2026-07-24 (Step 3b in nightly_backup.py).
+- `mnemosyne/` — memory DB (`data/mnemosyne.db` ~20 MB, backed up via SQLite online backup API so it's consistent with the live WAL) + `config.yaml`. `mnemosyne/models/` (657 MB embedding weights) is excluded — re-downloadable. Added 2026-07-24 (Step 3b in nightly_backup.py).
 - Gateway state, channel directory, pairing info
 
 ### Final Size
 
-~104 MB (as of May 2026, skills/ grew to 117MB). No longer a concern — Git LFS handles archives of any size.
+~30 MB (as of Aug 2026, after `.curator_backups/` exclusion). Well under GitHub's 100 MB blob limit — no LFS needed.
 
 ### Integrity Verification
 
@@ -80,18 +81,27 @@ After tar.gz creation, `verify_backup()` runs:
 - Test-reads all archive members via `tarfile.open()` (no extraction)
 - If verification fails, exits with code 1 before git push
 
-### Push 3-Tier Fallback
+### Push (no LFS)
 
 ```python
-# Tier 1: Normal push (first run or already tracked)
+# Single push attempt — archives are <100 MB, no LFS
 push_result = git("push", "--set-upstream", "origin", "main", timeout=120)
-# Tier 2: Plain push (already tracked, upstream set)
+# Fallbacks for edge cases (already-tracked, diverged history)
 fallback = git("push", timeout=120)
-# Tier 3: Force push (diverged history after repo reinit)
 force = git("push", "--force", "--set-upstream", "origin", "main", timeout=120)
 ```
 
 ## Common Pitfalls
+
+### 0. `hermes backup -q` Hits the Subprocess Timeout
+
+**Symptom:** `subprocess.TimeoutExpired: Command '['hermes', 'backup', '-q', '--label', 'nightly']' timed out after 300 seconds`, with a `.partial` snapshot dir left in `~/.hermes/state-snapshots/` holding a partially copied `state.db`.
+
+**Cause:** `-q` still copies `state.db` (~1 GB) through the SQLite online-backup API. Idle box: seconds. When the 04:30 ET slot collides with the dmv-community `podman exec dmv-db pg_dump` and an `rpm-ostree` operation (load average ~28), the copy stretches past 5 minutes even though it is ~95% done at the timeout.
+
+**Fix (applied 2026-10-28):** the subprocess timeout is **900s**, not 300s. Under that load the run takes ~10 minutes end to end (snapshot ~9 min, tar+push ~1 min). Do not shrink it back.
+
+**Recovery after a timeout:** delete the stale `.partial` dir (`rm -rf ~/.hermes/state-snapshots/.<id>.partial`), re-run `~/.hermes/scripts/nightly_backup.py` by hand, then verify the push landed (`git -C ~/.hermes/backups ls-remote origin refs/heads/main` == local `rev-parse HEAD`, plus `gh api repos/jcrabapple/hermes-backups/contents/hermes-backup-<date>.tar.gz --jq .size`).
 
 ### 1. Disk Quota on tmpfs / composefs
 
@@ -103,21 +113,26 @@ The script uses `TMPDIR = ~/.hermes/backups/.tmp/` (home partition, not /tmp). E
 
 **Fix:** Check `hermes backup -q --label nightly` output format. The parser expects `"State snapshot created: <ID>"` on its own line. If the output format changes, update the regex in `create_backup()`.
 
-### 3. Git LFS (enabled 2026-05-31)
+### 3. Archive Size Ballooning (`.curator_backups/`)
 
-The repo uses **Git LFS** for `*.tar.gz` archives. This means archives of any size will push cleanly — no more 100MB GitHub limit issues.
+**Symptom:** Backup archive grows from ~30 MB to ~150 MB.
 
-- `.gitattributes` has `*.tar.gz filter=lfs diff=lfs merge=lfs -text`
-- LFS objects are cached in `.git/lfs/` (expected to be large, e.g. 600+MB with 7 backups)
-- The actual git object store stays tiny (~48KB)
-- `git lfs install` was run in the repo — hooks are active for future commits
+**Cause:** `skills/.curator_backups/` accumulates weekly curator snapshots of the entire skills directory (~24 MB each, 4+ kept). These are internal curator checkpoints, not recovery-critical.
 
-If LFS breaks or you need to reinit:
-```bash
-cd ~/.hermes/backups
-git lfs install
-git lfs track "*.tar.gz"
-```
+**Fix (already applied):** Both `_should_extract()` and `tar_filter()` in `nightly_backup.py` have `.curator_backups` in their `skip_dirs` lists. If the archive grows again, check `tar -tzvf | sort -rn | head` to find the culprit and add it to `skip_dirs`.
+
+### 4. GitHub LFS Budget Exceeded (Resolved Aug 2026)
+
+**Background:** The backup repo used Git LFS for tar.gz archives (enabled 2026-05-31). At ~150 MB per nightly backup, the GitHub Free LFS budget (1 GB storage + 1 GB/month bandwidth) was exceeded within ~7 days, silently blocking pushes for weeks.
+
+**Resolution (2026-08-31):**
+- Excluded `.curator_backups/` from the archive, dropping it from 146 MB to **30 MB** (under GitHub's 100 MB blob limit for non-LFS files)
+- Removed `.gitattributes` LFS tracking for `*.tar.gz`
+- Disabled the git LFS pre-push hook
+- Pruned the 6.6 GB local LFS object cache (`git lfs prune --force`)
+- Reset past the broken LFS-tainted commit and force-pushed a clean commit
+
+**Going forward:** Archives are <100 MB, tracked as regular git blobs. No LFS needed.
 
 ### 4. Git Push Hangs on HTTPS Credentials
 
@@ -136,15 +151,13 @@ This works because `gh auth token` outputs a valid GitHub PAT with repo scope. A
 
 ### 5. Git History Reinit (if poisoned)
 
-If git history gets bloated again (e.g., LFS tracking accidentally removed):
+If git history needs a reset (e.g., restoring from scratch):
 ```bash
 cd ~/.hermes/backups
 REMOTE_URL=$(git remote get-url origin)
 rm -rf .git
 git init && git branch -m main
 git remote add origin "$REMOTE_URL"
-git lfs install
-echo "*.tar.gz filter=lfs diff=lfs merge=lfs -text" > .gitattributes
 git add -A && git commit -m "Fresh start"
 git push --force --set-upstream origin main
 ```

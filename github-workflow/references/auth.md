@@ -34,8 +34,8 @@ git --version
 GH_BIN=""
 for _candidate in \
     "$(command -v gh 2>/dev/null)" \
-    "$(ls -d $(brew --prefix)/Cellar/gh/*/bin/gh 2>/dev/null | head -1)" \
-    "$(ls -d $(brew --prefix)/Cellar/gh/*/bin/gh 2>/dev/null | head -1)" \
+    "$(ls -d /var/home/linuxbrew/.linuxbrew/Cellar/gh/*/bin/gh 2>/dev/null | head -1)" \
+    "$(ls -d /home/linuxbrew/.linuxbrew/Cellar/gh/*/bin/gh 2>/dev/null | head -1)" \
     "$(ls -d /opt/homebrew/Cellar/gh/*/bin/gh 2>/dev/null | head -1)"; do
   if [ -x "$_candidate" ]; then GH_BIN="$_candidate"; break; fi
 done
@@ -236,15 +236,15 @@ Use this pattern at the start of any GitHub workflow:
 ```bash
 # Find gh: PATH first, then common non-PATH linuxbrew install locations.
 # On immutable distros (Aurora / Silverblue / Kinoite), linuxbrew is
-# commonly installed under $(brew --prefix)/ but its bin
+# commonly installed under /var/home/linuxbrew/.linuxbrew/ but its bin
 # directory may not be in the user's PATH. The linuxbrew `gh` reads
 # the system keyring for auth, so calling it directly works just as
 # well as a PATH-discovered one.
 GH_BIN=""
 for _gh_candidate in \
     "$(command -v gh 2>/dev/null)" \
-    "$(ls -d $(brew --prefix)/Cellar/gh/*/bin/gh 2>/dev/null | head -1)" \
-    "$(ls -d $(brew --prefix)/Cellar/gh/*/bin/gh 2>/dev/null | head -1)" \
+    "$(ls -d /var/home/linuxbrew/.linuxbrew/Cellar/gh/*/bin/gh 2>/dev/null | head -1)" \
+    "$(ls -d /home/linuxbrew/.linuxbrew/Cellar/gh/*/bin/gh 2>/dev/null | head -1)" \
     "$(ls -d /opt/homebrew/Cellar/gh/*/bin/gh 2>/dev/null | head -1)"; do
   if [ -x "$_gh_candidate" ]; then
     GH_BIN="$_gh_candidate"
@@ -338,4 +338,4 @@ The `GIT_ASKPASS=` empty prefix unsets it for that command only; otherwise `git`
 | Multiple GitHub accounts | Use SSH with different keys per host alias in `~/.ssh/config`, or per-repo credential URLs |
 | `gh: command not found` + no sudo | Use git-only Method 1 above — no installation needed. **Warning:** `pip install gh` installs the *wrong* package (a defunct 0.0.4 PyPI package, not the GitHub CLI). Download the real binary from `github.com/cli/cli/releases` — the tarball contains a static binary. |
 | `gh: command not found` on immutable distro (Aurora, Silverblue, Kinoite) | `gh` can't be rpm-ostree installed without sudo. Use a Fedora toolbox instead: `toolbox run --container <name> sudo dnf install -y gh`. The toolbox shares `~/.config/gh/` and the system keyring, so tokens authenticate seamlessly. See the **Toolbox + Keyring Pitfall** section below for `git push` workarounds. |
-| `gh: command not found` but `gh` is actually installed via linuxbrew | linuxbrew installs to `~/.linuxbrew/Cellar/gh/<version>/bin/gh` (no symlink into a PATH dir by default on immutable hosts). Find it: `ls -d $(brew --prefix)/Cellar/gh/*/bin/gh`. Call it directly — linuxbrew `gh` reads the system keyring the same way a PATH-discovered one does. The Detection Flow at the top of this file and the snippets in `pr-workflow.md` / `code-review.md` all handle this automatically. |
+| `gh: command not found` but `gh` is actually installed via linuxbrew | linuxbrew installs to `~/.linuxbrew/Cellar/gh/<version>/bin/gh` (no symlink into a PATH dir by default on immutable hosts). Find it: `ls -d /var/home/linuxbrew/.linuxbrew/Cellar/gh/*/bin/gh`. Call it directly — linuxbrew `gh` reads the system keyring the same way a PATH-discovered one does. The Detection Flow at the top of this file and the snippets in `pr-workflow.md` / `code-review.md` all handle this automatically. |

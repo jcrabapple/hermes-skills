@@ -2,7 +2,7 @@
 
 Detailed continuation moved from SKILL.md for progressive disclosure.
 
-with open("~/.hermes/cron/jobs.json", "w") as f:
+with open("~.hermes/cron/jobs.json", "w") as f:
     json.dump(jobs, f, indent=2)
 
 print(f"Added job. Total: {len(jobs['jobs'])}")
@@ -11,12 +11,12 @@ print(f"Added job. Total: {len(jobs['jobs'])}")
 **Dedup if needed** (if a job was added twice due to retries):
 ```python
 import json
-with open("~/.hermes/cron/jobs.json") as f:
+with open("~.hermes/cron/jobs.json") as f:
     jobs = json.load(f)
 seen = set()
 unique = [j for j in jobs["jobs"] if not (j["id"] in seen or seen.add(j["id"]))]
 jobs["jobs"] = unique
-with open("~/.hermes/cron/jobs.json", "w") as f:
+with open("~.hermes/cron/jobs.json", "w") as f:
     json.dump(jobs, f, indent=2)
 ```
 
@@ -42,7 +42,7 @@ When you need to change the model or provider for ALL or MANY cron jobs (e.g., a
 Check the AgentMail outbox to verify the message was actually sent:
 
 ```bash
-python3 ~/.hermes/skills/agentmail/agentmail/scripts/agentmail_helper.py list-messages your-agent@agentmail.to --limit 20
+python3 ~/.hermes/skills/agentmail/agentmail/scripts/agentmail_helper.py list-messages you@example.com --limit 20
 ```
 
 Look for the sent message with matching subject. If it appears as `[sent]`, AgentMail accepted it. If you see `[failed]` or it's missing entirely, the script's "sent successfully" claim was wrong — see section 22 on silent pre-run script failures.
@@ -141,7 +141,7 @@ Even with `X-Spam-score: 0.0` (overall neutral), the BAYES hits can trigger Siev
 
 1. **Add sender to address book** — Fastmail is less aggressive with known senders (`X-Spam-known-sender: yes` is already present here, so this may not help alone).
 
-2. **Create a whitelist Sieve rule** — Use Fastmail Settings → Rules to create a rule that always delivers to INBOX from `your-agent@agentmail.to`.
+2. **Create a whitelist Sieve rule** — Use Fastmail Settings → Rules to create a rule that always delivers to INBOX from `you@example.com`.
 
 3. **Reset Bayesian training** — Fastmail Settings → Privacy & Security → Reset Spam Training. This clears learned behavior from manual Trash moves.
 
@@ -156,12 +156,12 @@ Even with `X-Spam-score: 0.0` (overall neutral), the BAYES hits can trigger Siev
 
 5. **Switch delivery method** — Bypass Fastmail entirely by using `deliver: telegram` or having the cron job use the `send_message` tool. This is the most reliable approach if the user doesn't want to fight with filter configuration.
 
-6. **SMTP-from-own-domain** — If the script sends via AgentMail, consider rewriting to send via Fastmail's SMTP server instead (smtp.fastmail.com:465, using the app password). Emails from `you@your-domain.com` to `you@your-domain.com` bypass all Sieve/filter rules.
+6. **SMTP-from-own-domain** — If the script sends via AgentMail, consider rewriting to send via Fastmail's SMTP server instead (smtp.fastmail.com:465, using the app password). Emails from `you@example.com` to `you@example.com` bypass all Sieve/filter rules.
 
 #### 24f. Prevention
 
 When setting up a new cron job that sends email via AgentMail to the same Fastmail account:
-1. Immediately add `your-agent@agentmail.to` to the user's Fastmail address book
+1. Immediately add `you@example.com` to the user's Fastmail address book
 2. Create a Fastmail rule to always deliver to INBOX from that address
 3. Set `deliver: local` and have the agent use `send_message` directly (bypassing email entirely) as an alternative
 4. Test the first run and immediately check INBOX + Spam + Trash
@@ -356,7 +356,7 @@ The `cronjob(action="list")` output truncates prompts to a preview. To read the 
 ```python
 python3 -c "
 import json
-with open('~/.hermes/cron/jobs.json') as f:
+with open('~.hermes/cron/jobs.json') as f:
     data = json.load(f)
 for job in data['jobs']:
     if job.get('id') == 'JOB_ID_HERE':
@@ -478,27 +478,27 @@ echo "=== Hermes Cron Health Check ==="
 
 **SYMPTOM:** A cron job with a `script` set (pre-run script or `no_agent: true`) silently fails every run with `last_status: "error"`. The cron output file shows:
 ```
-Script not found: ~/.hermes/scripts/scripts/<name>.sh
+Script not found: /var~.hermes/scripts/scripts/<name>.sh
 ```
 Note the **doubled `scripts/`** in the path — that's the tell. The deploy/digest/upload never happens even though the script exists and works perfectly when run directly.
 
 **ROOT CAUSE:** The scheduler resolves the `script` field as a path **relative to `~/.hermes/scripts/`**. If you set `script: "scripts/foo.sh"`, the scheduler joins them → `~/.hermes/scripts/scripts/foo.sh` (doesn't exist). The correct value is just the filename: `"foo.sh"`.
 
-The `cronjob` tool also **rejects absolute paths** at update time with: `Script path must be relative to ~/.hermes/scripts/. Got absolute or home-relative path: ...` — so you can't escape with `~/.hermes/scripts/foo.sh` either.
+The `cronjob` tool also **rejects absolute paths** at update time with: `Script path must be relative to ~/.hermes/scripts/. Got absolute or home-relative path: ...` — so you can't escape with `~.hermes/scripts/foo.sh` either.
 
 **Three valid forms (any of these work):**
 | Form | Example | Status |
 |------|---------|--------|
 | Bare filename | `health-dashboard-deploy.sh` | ✅ Canonical, cleanest |
 | Tilde-prefixed | `~/.hermes/scripts/weekly_music_digest.py` | ✅ Works (tilde gets expanded) |
-| Absolute | `~/.hermes/scripts/foo.sh` | ❌ Rejected by `cronjob` tool |
+| Absolute | `~.hermes/scripts/foo.sh` | ❌ Rejected by `cronjob` tool |
 
 **Why this bug is easy to miss:** A job that runs the script's parent directory (e.g., `--workdir` or `cwd` in the prompt) can sometimes coincidentally resolve the doubled path via a symlink or workdir quirk — making the bug intermittent. When it IS broken, the failure is silent: no email, no Telegram alert, just a missing artifact and a stale `last_status: "error"`.
 
 **DETECTION — one-liner scan for affected jobs:**
 ```python
 import json, os
-data = json.load(open('~/.hermes/cron/jobs.json'))
+data = json.load(open('~.hermes/cron/jobs.json'))
 for j in data['jobs']:
     s = j.get('script') or ''
     if s.startswith('scripts/'):
@@ -634,7 +634,7 @@ If `Next run` looks wrong, the CLI may be stale on the same minute you edited �
 ```python
 python3 -c "
 import json
-d = json.load(open('~/.hermes/cron/jobs.json'))
+d = json.load(open('~.hermes/cron/jobs.json'))
 for j in d['jobs']:
     if j.get('id') == 'JOB_ID':
         print(j['schedule'])
@@ -712,7 +712,7 @@ This differs from the `send_message` variant because:
 - AgentMail SDK calls happen inside `terminal()` / `execute_code` as opaque Python — the system CANNOT detect them
 - The agent sees no signal that the system is ALSO going to deliver its output
 
-**CONCRETE CASE (Jul 5 2026):** The `session-cleanup-weekly` job prompt said "Run session_cleanup.py and email the output to you@your-domain.com via agentmail." The agent wrote a 100+ line Python script using the AgentMail SDK to send the HTML-formatted report email. Its final response (the summary) was ALSO delivered by the system. Result: user got the summary via system delivery AND the full report via the agent's AgentMail call.
+**CONCRETE CASE (Jul 5 2026):** The `session-cleanup-weekly` job prompt said "Run session_cleanup.py and email the output to you@example.com via agentmail." The agent wrote a 100+ line Python script using the AgentMail SDK to send the HTML-formatted report email. Its final response (the summary) was ALSO delivered by the system. Result: user got the summary via system delivery AND the full report via the agent's AgentMail call.
 
 **FIX — remove the delivery instruction from the prompt:**
 ```
@@ -741,10 +741,10 @@ ls ~/.hermes/cron/*.json | grep -v jobs.json
 If you find any, compare their contents to the corresponding entry in `jobs.json`:
 ```python
 import json
-with open('~/.hermes/cron/jobs.json') as f:
+with open('~.hermes/cron/jobs.json') as f:
     jobs = json.load(f)['jobs']
 # Read the standalone file and compare
-standalone = json.load(open('~/.hermes/cron/session_cleanup_job.json'))
+standalone = json.load(open('~.hermes/cron/session_cleanup_job.json'))
 matching = [j for j in jobs if j['id'] == standalone.get('job_id')]
 if matching:
     for key in ['deliver', 'prompt', 'skills', 'model']:
@@ -810,7 +810,7 @@ Then read the prompt to confirm it's a formatter:
 ```python
 python3 -c "
 import json
-data = json.load(open('~/.hermes/cron/jobs.json'))
+data = json.load(open('~.hermes/cron/jobs.json'))
 for j in data['jobs']:
     if j['id'] == 'JOB_ID':
         print(j.get('prompt', ''))
@@ -853,14 +853,14 @@ old recipe is kept below for historical reference only.
 
 ```python
 import json
-data = json.load(open('~/.hermes/cron/jobs.json'))
+data = json.load(open('~.hermes/cron/jobs.json'))
 for j in data['jobs']:
     if j['id'] == 'JOB_ID':
         j['no_agent'] = True
         j['prompt'] = ''
         j['skills'] = []
         j['skill'] = None
-json.dump(data, open('~/.hermes/cron/jobs.json', 'w'), indent=2)
+json.dump(data, open('~.hermes/cron/jobs.json', 'w'), indent=2)
 ```
 </details>
 
@@ -1011,7 +1011,7 @@ smart_model_routing:
 ```python
 import json
 
-path = '~/.hermes/cron/jobs.json'
+path = '~.hermes/cron/jobs.json'
 d = json.load(open(path))
 for j in d['jobs']:
     if j.get('id') == 'JOB_ID':
@@ -1139,10 +1139,10 @@ just dead weight in the `skills` array.
 
 ```python
 import os, json
-data = json.load(open('~/.hermes/cron/jobs.json'))
+data = json.load(open('~.hermes/cron/jobs.json'))
 for j in data['jobs']:
     for s in (j.get('skills') or []) + ([j['skill']] if j.get('skill') else []):
-        if s and not os.path.isfile(f"~/.hermes/skills/{s}/SKILL.md"):
+        if s and not os.path.isfile(f"~.hermes/skills/{s}/SKILL.md"):
             print(f"  {j['id']}  skill={s!r}  name={j.get('name')}")
 ```
 

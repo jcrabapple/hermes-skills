@@ -184,7 +184,7 @@ If `session_search()` fails with `disk I/O error` (e.g., when the `state.db` fil
 This allows identifying recent session IDs and titles to audit even when the search tool fails.
 
 ### Repeated "skill not found" warnings from the same cron job
-If a cron job keeps warning that a skill doesn't exist, the problem is the cron job's skill list (cron yaml config), not the skill library. Either fix the cron config or create the missing skill if it represents a real task class. Do not create a dummy skill just to silence the warning — the root cause is the cron job configuration. Example: `skill-meta-evaluator` has been "not found and skipped" in every friction detector run since April 2026 — the cron job references it but the skill doesn't exist. The fix is removing the reference from the cron job config, not creating the skill.
+If a cron job keeps warning that a skill doesn't exist, the problem is the cron job's skill list (cron yaml config), not the skill library. Either fix the cron config or create the missing skill if it represents a real task class. Do not create a dummy skill just to silence the warning — the root cause is the cron job configuration. Example: `skill-meta-evaluator` was "not found and skipped" in every friction detector run from April 2026 until the July 10 audit removed it from the cron job's skill list; it has not recurred since. The fix is removing the reference from the cron job config, not creating the skill.
 
 ### Duplicate line artifacts in skill markdown
 Adjacent duplicate lines in SKILL.md files (same command repeated twice, identical paragraphs) are git merge / copy-paste artifacts. They cause the skill to be misleading even when it loads without error. Always scan loaded skills for duplication when investigating friction.
@@ -208,13 +208,23 @@ If a cron job's prompt is badly written (e.g., greps 24h of logs without checkin
 ### Script vs skill drift
 A skill documents HOW to do something. A script is CODE that does it. Updating the skill does not update the script file. When a cron job runs a pre-run script, the script must be updated separately. Check the script path independently of the skill.
 
+Three concrete shapes this takes, all seen in real runs:
+
+1. **The skill describes an agent-built pipeline; the job is now a deterministic pre-run script.** (`new-music-digest`: the skill's Step 6 sends via the `agentmail` SDK, while `weekly_music_digest.py` does the fetch, render and stdlib-REST send itself.) Symptom: the agent tries to compose and send an email that already went out, or hunts for data it was told exists.
+2. **The cron prompt names a handoff file the script never writes.** (`/tmp/weekly_music_digest.json` was in the prompt and never produced.) When an agent reports `MISSING` for a path the prompt promised, read the script before assuming a failure. Fix the prompt, and document the real contract in the skill.
+3. **The prompt or skill names the wrong interpreter for a bundled script** (bare `python3` vs the venv that has the SDK), which can fail loudly or, worse, exit 0 with a stub body.
+
+When you catch any of these, patch the skill to describe what the job ACTUALLY does and mark the older workflow as reference-only, so the next run verifies instead of rebuilding.
+
 ### `patch()` creates duplicate lines — a recurring agent behavior pattern
 When the agent uses `patch()` to refactor code (replacing function bodies, removing dead code, changing signatures), the new_string often overlaps with lines that already exist nearby. The result is **duplicate lines** — the old version stays AND the new version appears. Observed in at least 3 sessions (Apr 2024, Jul 2025, Jul 2026).
 
 When reviewing sessions, flag any message where the assistant says "the patch created a duplicate" or "duplicate line" or needs a second `patch()` call to remove leftover lines. This is a hard signal of the agent not reading-after-writing. The fix is to document the "read after patch" pattern in relevant skills (especially `systematic-debugging`).
 
 ### Memory tool loop on capacity
-When memory is at 100% capacity, the agent often retries the same `memory(action='replace')` call with progressively shorter text — 3, 4, 5 times — instead of first removing a stale entry to free space. The tool eventually returns "Memory consolidation failed N times" and the agent gives up. This wastes 5+ tool calls per occurrence. Flag this pattern when reviewing sessions. The fix is documenting "free first, then replace" in the memory management section of `hermes-agent`.
+When memory is at 100% capacity, the agent often retries the same `memory(action='replace')` call with progressively shorter text — 3, 4, 5 times — instead of first removing a stale entry to free space. The tool eventually returns "Memory consolidation failed N times" and the agent gives up. This wastes 5+ tool calls per occurrence. Flag this pattern when reviewing sessions. The fix belongs in the memory-management skill (`mnemosyne-memory-management`), which carries the `memory()` operation shapes and the free-first rule; `hermes-agent` does not document memory operations at all.
+
+A second shape of the same loop: the agent emits an `operations` batch whose first op is malformed (e.g. `{"action": "patch"}` with no `old_text`), the all-or-nothing batch is rejected with `Operation 1 (patch): old_text is required`, and the agent resends the identical batch until the harness fires `repeated_exact_failure_warning`. The usage line returning unchanged at ~99% on every attempt is what distinguishes this from genuine capacity failure. Judge it by whether the error names a field rather than the store size.
 
 ## Health Checkup & Audit Insights
 
@@ -223,7 +233,7 @@ When performing system audits or health checks, watch for these common operation
 - **Disk Space Reclaim Targets**:
   - `~/.hermes/backups/.git`: Tracking `.tar.gz` archives in git inflates storage indefinitely (e.g. 7GB `.git` for 900MB archives). `rm -rf ~/.hermes/backups/.git` is safe because tarballs preserve backup history.
   - `~/.hermes/state-snapshots/`: Uncompressed DB copies (4.5GB each) accumulate in `state-snapshots/`. Prune old snapshot folders, keeping 1 at most.
-  - `state.db` VACUUM: Deleting old sessions marks SQLite pages as free but doesn't reduce file size. Run `sqlite3 ~/.hermes/state.db "VACUUM;"` when disk headroom allows.
+  - `state.db` VACUUM: Deleting old sessions marks SQLite pages as free but doesn't reduce file size. Run VACUUM **offline only** — under a live writer every agent can end up refusing turns (proven 2026-10-09; see the `session-cleanup` skill for the systemd-run offline procedure). Check `PRAGMA freelist_count` first; VACUUM reclaims only free pages.
   - Orphaned cron output: Purge dirs in `~/.hermes/cron/output/` that don't match active job IDs in `jobs.json`.
 
 - **Memory Capacity Management**:
@@ -235,7 +245,7 @@ When performing system audits or health checks, watch for these common operation
 
 ## Skills That Overlap
 
-- `skill-factory` (create/evaluate/publish skills) — use that for building new skills or running evals. This skill (`skill-friction-detector`) is for detective work on existing skills.
+- `writing-skills` (create skills; its skill-evaluation reference covers evals and benchmarks) — use that for building new skills or running evals. This skill (`skill-friction-detector`) is for detective work on existing skills.
 - `hermes-audit` (system-wide audit) — use that for cron job audits, config checks, disk cleanup. Use this skill for skill-specific friction detection.
 
 ## References & Methodologies

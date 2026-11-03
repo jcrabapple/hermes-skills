@@ -181,7 +181,7 @@ When switching provider for a script:
 
 8. **Verify via AgentMail outbox** if the script sends email:
    ```bash
-   python3 ~/.hermes/skills/agentmail/agentmail/scripts/agentmail_helper.py list-messages your-agent@agentmail.to --limit 5
+   python3 ~/.hermes/skills/agentmail/agentmail/scripts/agentmail_helper.py list-messages you@example.com --limit 5
    ```
 
 ## Concrete Example from May 7, 2026

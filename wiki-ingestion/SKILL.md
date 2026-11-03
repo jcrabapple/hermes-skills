@@ -379,6 +379,39 @@ Query pages are intentionally orphaned (leaf nodes). Entity or concept pages wit
 
 Report grouped by severity: 🔴 CRITICAL (broken links) → 🟡 WARNING (invalid tags) → 🟢 INFO (large pages) → ✅ PASS.
 
+## Manual Ingest (no script)
+
+The `ingest.py` script only handles the registered source types in the table
+above (answer-engine, weekly-blog, last30days, deep-research, topic-monitor).
+For ad-hoc research — a condition review, product comparison, or any output
+from a skill not in that table — ingest by hand. Do NOT force the file
+through the script with a fake `--source`; the extraction logic is
+source-type-specific and will misclassify the page.
+
+Manual procedure, in order:
+
+1. **Read `~/wiki/SCHEMA.md` first.** Confirm the page type (entity/concept/
+   comparison/query), pick tags only from the taxonomy, and note the
+   frontmatter and naming conventions. New tags go into SCHEMA.md before use.
+2. **Check for an existing page** on the topic (`search_files` on `~/wiki/
+   concepts|entities`) — extend it rather than creating a near-duplicate.
+3. **Write a raw source file** to `raw/articles/<topic>-<YYYY-MM-DD>.md` with
+   frontmatter (title, source_url/topic, ingested date) and a full URL list.
+4. **Write the concept/entity page** with schema frontmatter (created, updated,
+   type, tags, sources pointing at the raw file, confidence), minimum 2
+   outbound `[[wikilinks]]`, and an overview aligned to the SCHEMA.md page-type
+   template.
+5. **Update `index.md`**: bump the header's date and total-page count, add the
+   entry alphabetically under the right type section.
+6. **Append to `log.md`** in the `## [YYYY-MM-DD] ingest | <subject>` format
+   with created/updated file lists.
+7. **Verify**: check the raw file's cited URLs resolve (batch HTTP status
+   checks), and confirm index count matches the actual page total.
+
+The wiki's `SCHEMA.md` is the authority when it conflicts with this skill's
+generic frontmatter template — it uses a simpler `sources: [path]` list
+format and its own page thresholds.
+
 ## Pitfalls
 
 - **Over-ingestion**: Don't create pages for passing mentions. Apply the 2+ source threshold.

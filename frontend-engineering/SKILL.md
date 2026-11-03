@@ -36,6 +36,17 @@ Frontend engineering is the craft of building the user-facing layer of applicati
 | `references/responsive-layout-testing.md` | Implementing responsive designs (layout system selection — Grid vs Flexbox vs Container Queries, breakpoint strategies, cross-device testing methodology) and testing frontend code (component testing with Testing Library, integration testing with Playwright/Cypress, visual regression, accessibility testing with axe-core and Lighthouse CI, test data management) |
 | `references/performance.md` | Optimizing client-side performance — Core Web Vitals, bundle analysis, code splitting, render optimization |
 
+## Modern Platform Guidance
+
+Before implementing platform-level UI behavior (dialogs, popovers, scroll effects, view transitions, form validation states, dark mode, animations), pull the current best-practice guide instead of trusting training-data patterns; models default to legacy approaches.
+
+```bash
+DISABLE_TELEMETRY=1 npx -y modern-web-guidance@latest search "<what you are building>"
+DISABLE_TELEMETRY=1 npx -y modern-web-guidance@latest retrieve "<guide-id>"
+```
+
+Full workflow in the `modern-web-guidance` skill: 130+ Chrome/Edge-team guides with per-browser Baseline data and fallback strategies.
+
 ## Core Principles
 
 **Components are the unit of composition, not pages** — Design and build components as reusable, composable units. Pages are assembled from components, not built as monoliths. A well-designed component can be reused in contexts its creator never imagined.

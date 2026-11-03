@@ -93,7 +93,7 @@ This replaces the old ad-hoc pipeline with a structured program that:
 1. Picks random topic (excluding last 30)
 2. Runs deep research via `delegate_task`
 3. Saves research to wiki (via `wiki-ingestion`) instead of Research/
-4. Condenses to blog post (applying slop-cleaner rules)
+4. Condenses to blog post (applying humanizer rules; slop-cleaner was folded into humanizer 2026-09-27)
 5. Publishes to prose.sh via rsync
 6. Updates state files (`recent_topics.txt`, `last_post_title.txt`)
 
@@ -268,7 +268,7 @@ When you run a research query:
 > research: "How do solid-state batteries work?"
 
 [answer-engine runs searches, synthesizes report]
-✓ Saved to: ~/Documents/Obsidian Vault/Research/2026-04-16-solid-state-batteries.md
+✓ Saved to: ~Documents/Obsidian Vault/Research/2026-04-16-solid-state-batteries.md
 ✓ Also ingested into wiki
 ```
 

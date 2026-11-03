@@ -30,7 +30,7 @@ All rates in USD per million tokens. Format matches
 | `xiaomi/mimo-v2.5` | 0.10 | 0.30 | Same as v2.5-pro | Older variant. |
 | `hermes-medium` | 0.20 | 0.60 | Nous Portal | Override because May 23 burst was $20K from 355 sessions. |
 | `deepseek-v4-flash` | phased | phased | DeepSeek official (api-docs.deepseek.com) | PHASED: $0.14/$0.28/$0.0028 until Aug 16 16:00 UTC 2026, then peak/off-peak (see below). Known-bad (engine stored costs stale). |
-| `deepseek-v4-pro` | phased | phased | DeepSeek official (api-docs.deepseek.com) | PHASED: $0.435/$0.87/$0.003625 until Aug 16 16:00 UTC 2026, then peak/off-peak. the user's default model. Known-bad. |
+| `deepseek-v4-pro` | phased | phased | DeepSeek official (api-docs.deepseek.com) | PHASED: $0.435/$0.87/$0.003625 until Aug 16 16:00 UTC 2026, then peak/off-peak. Jason's default model. Known-bad. |
 | `qwen/qwen3.5-397b-a17b-thinking` | 0.39 | 2.34 | OpenRouter | 90d burst was $22K from 2,700 sessions at $134/M. |
 | `qwen/qwen3.5-397b-a17b` | 0.39 | 2.34 | Same as thinking | Non-thinking variant — same underlying model. |
 | `google/gemini-3-flash-preview-thinking` | 0.50 | 3.00 | OpenRouter / Google | 90d burst was $6.6K from 4 sessions at $522/M. |
@@ -53,6 +53,8 @@ All rates in USD per million tokens. Format matches
 | `deepseek/deepseek-v4-flash-0731` | 0.14 | 0.28 | OpenRouter | Dated variant at official rate. Dormant. |
 | `deepseek/deepseek-v4-flash-latest` | 0.06706 | 0.13412 | OpenRouter | Floating 'latest' alias. OR reprice Aug 16 2026. Cache read $0.013412/M (20% of input). Topic Monitor jobs. Dormant. |
 | `deepseek/deepseek-v4-pro:DeepSeek:nofallback` | 1.168 | 2.336 | OpenRouter | Pinned-route string. OR list price for v4-pro (Aug 15 2026). Dormant. |
+| `deepseek-v4.1-flash-1017` | 0.15 | 0.60 | Vultr Inference (api.vultrinference.com) | Main everyday lane since 2026-11-01. CONFIRMED billing cache hits at the full input rate: `/v1/usage` has one undifferentiated input bucket and a full day's invoice matched the full-rate estimate exactly. So `cache_read` 0.15 is actual, not worst-case. Because 95-99% of volume is cache reads, this flat pricing makes the lane ~12x dearer than a cached-discount route — do not adopt flat-cache lanes for long agentic sessions without computing the cache-mix effective rate (SKILL.md). Bare name also used by one NanoGPT session. |
+| `deepseek/deepseek-v4.1-flash-1017` | 0.30 | 1.20 | OpenRouter live `/v1/models` | Prefixed variant. Cached input $0.006/M. The old override row ($0.15/$0.60/cache $0.003) went stale when OR repriced — re-check `/v1/models` before trusting any override rate. Dormant — fires only for zero-cost sessions. |
 
 ## DeepSeek peak/off-peak billing (effective 2026-08-16 16:00 UTC)
 
@@ -178,6 +180,13 @@ Anything below 0.05 or above 20 for a class it's not in = bad data.
   `"cache_read"` field — use it when the model has a cache discount
   different from the input rate. When absent, defaults to full input
   rate (worst-case, safest for unknown models).
+- **Vultr Inference** publishes a flat input/output rate and no cached-input
+  price, but reports `prompt_tokens_details.cached_tokens` in usage. Probe it
+  directly rather than guessing: send the same ~2K-token system prompt twice
+  with `max_tokens: 5` and compare `usage.prompt_tokens_details` between calls
+  (Vultr returned 0 then 2432 on 2026-11-01). Without a published cached rate,
+  charge cache reads at the input rate and note the assumption in `_note` so a
+  later invoice check can correct it.
 
 ## When to re-verify
 

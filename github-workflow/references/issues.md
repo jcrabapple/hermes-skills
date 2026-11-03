@@ -177,6 +177,23 @@ curl -s -X POST \
 <Other approaches>
 ```
 
+### Source-grounded design proposals (large features)
+
+When asked to "plan out X and open an issue on <repo>", the issue is a design proposal, not a request line. The quality bar: every factual claim in it is backed by the repo's own source, and the maintainer can argue with the guesses because the findings sit next to them.
+
+1. **Clone and read before designing.** Grep for how the feature's data actually lives today (the store/model layer), what related issues and PRs already exist (`gh issue list --search`), and the server/dependency surface the design would ride on. Position the proposal against existing issues explicitly — a maintainer closing a dup feels far better than discovering the dup later.
+2. **Classify exhaustively, don't sample.** If the proposal sorts a set of things (fields, options, endpoints) into buckets, extract the full list from source programmatically (regex over the data class/schema file) and put both buckets in the issue with counts. State the classification RULE first, then the lists that follow from it, so a maintainer can move items between buckets without redoing the design.
+3. **Verify transport/mechanism capabilities in the dependency's source, not its docs.** Before committing a design to an RPC route, plugin API, or storage layer, read the actual method registry/contracts and note what's absent — then justify the chosen mechanism against the rejected alternatives WITH that evidence ("no route exists for X; the REST route needs a restart; a core route means an upstream PR").
+4. **Write the body to a scratch file, then verify programmatically before posting:** bucket counts match the declared counts, no name appears in the issue that isn't in the actual source (and vice versa: no field left unclassified), no duplicates across buckets. A wrong count or an invented field name in a design proposal destroys its credibility in one comment.
+5. **End with questions that change the design** (2-4), not filler. Ask the maintainer only what you couldn't decide from the source — separate-vs-folded, opt-in defaults, scope items you deliberately left out and why.
+6. **Match the repo's issue template and voice**, not a generic feature-request template: check `.github/ISSUE_TEMPLATE/` for the expected sections and headings, and imitate the maintainer's own issues' tone (plain sentences, no hype). Keep the user's own house style rules out of it when they conflict with the repo's conventions.
+
+Note: the proposal should include an ordered PR breakdown (one feature per PR per the repo's contribution rules) and the test matrix a future implementer needs — that's what turns a wish into an implementable design.
+
+### Pitfall: labels require triage permission
+
+On repos you can't triage, `gh issue create --label X` may return the issue URL without applying the label (silent), and `gh issue edit N --add-label X` then fails with `GraphQL: ... does not have the correct permissions to execute AddLabelsToLabelable`. Don't retry the label; create without it and mention it to the user. Verify what actually landed with `gh issue view N --json labels,state` — a successful create is not a successful issue until you've read it back.
+
 ## 3. Managing Issues
 
 ### Add/Remove Labels

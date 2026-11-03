@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Known-good STRUCTURED mascot mark (64x64): a coiled snake, where the structure IS the
+     silhouette. Copy this construction for any mark whose subject is defined by wrapping or
+     coiling (snake, curled tail, horn, wrapped wing).
+
+     The two techniques that made it read:
+
+     1. BODY AS AN OUTLINED TUBE. The whole body is ONE path -- `M49 42 A 17 17 0 1 1 15 42
+        A 12 12 0 0 1 39 42 A 7 7 0 0 1 25 42` -- drawn twice: a dark stroke (9.5) for the
+        outline, then the body color (6) on top of the SAME `d`. The 1.75-unit difference per
+        side IS the outline, so it stays even through every turn. Consecutive arc radii
+        (17 -> 12 -> 7) leave 2.4 units of real gap between turns; without that gap the coil
+        closes up into an egg and reads as a snail shell or a cinnamon roll.
+     2. MARKINGS RIDE THE BODY'S OWN PATH. The pale belly stripe is NOT a separate arc -- it
+        is the outer turn's exact `d` again as a light stroke with `stroke-dasharray="18 100"`
+        and `stroke-dashoffset="-8"` to slide an 18-unit segment onto the lower-right of the
+        belly. A hand-computed arc of ~r19 instead of r17 straddles the dark gap and reads as
+        a translucent worm crossing the body. Opaque color, always.
+
+     Numbers worth keeping:
+       frame      rect rx=14 (22% of the side)
+       head       r=10.5 sitting ON the coil's opening, 2px ring (two-tone silhouette)
+       eyes       r=3.2, +/-4 from center, catch-lights offset the SAME way on both
+       blush      rx=1.9 ry=1.3, OPAQUE pink, kept inside the face circle
+       cue        forked tongue on a 2.6-unit stem, prongs short so they never cross the ring
+       tail       a separate thick-then-thin stroke curve leaving the coil's top-right; a
+                  coil with no tail end is just a spiral
+
+     Swap the species cue (forked tongue -> ears / whiskers / beak) for another animal, and
+     keep the tail: it is what says "the tube ends here". -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Mascot">
+  <rect width="64" height="64" rx="14" fill="#1d2822"/>
+  <path d="M49 42 A 17 17 0 1 1 15 42 A 12 12 0 0 1 39 42 A 7 7 0 0 1 25 42" fill="none" stroke="#3f8a5f" stroke-width="9.5" stroke-linecap="round"/>
+  <path d="M49 42 A 17 17 0 1 1 15 42 A 12 12 0 0 1 39 42 A 7 7 0 0 1 25 42" fill="none" stroke="#7dd6a0" stroke-width="6" stroke-linecap="round"/>
+  <path d="M49 42 A 17 17 0 1 1 15 42" fill="none" stroke="#b7ead0" stroke-width="2.8" stroke-linecap="round" stroke-dasharray="18 100" stroke-dashoffset="-8"/>
+  <path d="M48.5 43 C 52.5 41.5 54 38 53.5 34.5" fill="none" stroke="#3f8a5f" stroke-width="7" stroke-linecap="round"/>
+  <path d="M48.5 43 C 52.5 41.5 54 38 53.5 34.5" fill="none" stroke="#7dd6a0" stroke-width="4.5" stroke-linecap="round"/>
+  <circle cx="31" cy="17" r="10.5" fill="#7dd6a0" stroke="#3f8a5f" stroke-width="2"/>
+  <circle cx="27" cy="14.5" r="3.2" fill="#fff"/><circle cx="35" cy="14.5" r="3.2" fill="#fff"/>
+  <circle cx="27.7" cy="15.1" r="1.5" fill="#1d2822"/><circle cx="35.7" cy="15.1" r="1.5" fill="#1d2822"/>
+  <circle cx="28.4" cy="13.9" r="0.65" fill="#fff"/><circle cx="36.4" cy="13.9" r="0.65" fill="#fff"/>
+  <ellipse cx="22.5" cy="20.5" rx="1.9" ry="1.3" fill="#ff9aa6"/><ellipse cx="39.5" cy="20.5" rx="1.9" ry="1.3" fill="#ff9aa6"/>
+  <path d="M28 21.5 Q 31 23.8 34 21.5" fill="none" stroke="#2b4a38" stroke-width="1.6" stroke-linecap="round"/>
+  <path d="M31 24 L 31 26.6 M31 26.6 L 29.4 28 M31 26.6 L 32.6 28" fill="none" stroke="#ff7b8a" stroke-width="1.6" stroke-linecap="round"/>
+</svg>

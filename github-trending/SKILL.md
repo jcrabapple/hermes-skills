@@ -55,7 +55,7 @@ For each repo, include:
 
 ### 5. Send via email
 
-Pick the email CLI that fits your stack. A himalaya example:
+Use himalaya to send the formatted report:
 
 ```bash
 cat << 'EOF' | himalaya template send
@@ -66,8 +66,6 @@ Subject: 🔥 Top 10 Trending GitHub Repositories This Week (date range)
 [formatted report body]
 EOF
 ```
-
-Or send via AgentMail / any SMTP CLI. The skill is delivery-agnostic — pick the tool you already have configured.
 
 ## Pitfalls
 

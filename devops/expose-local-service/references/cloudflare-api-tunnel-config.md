@@ -24,6 +24,11 @@ print('API_TOKEN=' + decoded['apiToken'])
 "
 ```
 
+This embedded token is the reliable credential for account-level
+`tunnel`/`cfd_tunnel` API calls. A narrowly-scoped `CLOUDFLARE_API_TOKEN`
+exported from Infisical may authenticate yet list **zero accounts** — don't
+conclude the account is empty; fall back to the cert.pem token.
+
 ## Step 1: Route DNS to the Tunnel
 
 ```bash

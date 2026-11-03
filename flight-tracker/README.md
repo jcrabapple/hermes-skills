@@ -17,7 +17,7 @@ Track flights in real-time using the [AviationStack](https://aviationstack.com/)
 1. **AviationStack API key** — sign up at [aviationstack.com](https://aviationstack.com/) (free tier: 500 req/month)
 2. **AgentMail inbox** — set up an inbox to receive forwarded airline booking emails
 3. **`AVIATIONSTACK_API_KEY`** in `~/.hermes/.env`
-4. **`AGENTMAIL_INBOX`** env var (e.g. `your-inbox@agentmail.to`)
+4. **`AGENTMAIL_INBOX`** env var (e.g. `your-you@example.com`)
 
 ### Optional but recommended
 
