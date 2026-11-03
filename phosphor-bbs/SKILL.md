@@ -1,6 +1,6 @@
 ---
 name: phosphor-bbs
-description: Use when working on Phosphor BBS (bbs.snakepit.us).
+description: Use when working on Phosphor BBS (your-instance.example).
 ---
 
 # Phosphor BBS

@@ -82,6 +82,11 @@ check_diff "Personal infrastructure URL" \
   'https?://[a-z0-9-]+\.(pgs\.sh|snakepit\.[a-z]+|trycloudflare\.com|heredotnow\.com|pikapod\.net|ngrok\.io|ngrok-free\.app)' \
   "grep -viE '(your-instance\.pikapod\.net|your-site\.pgs\.sh|your-tunnel\.ngrok\.io|your-tunnel\.trycloudflare\.com)'"
 
+# Personal infra hostnames (bare, no scheme)
+check_diff "Personal infra hostname (bare)" \
+  '\b[a-z0-9-]+\.snakepit\.us\b' \
+  "cat"
+
 # Flight numbers that aren't known-safe examples
 check_diff "Real flight number" \
   '\b(UA|AA|DL|WN|AS|HA|B6|NK|F9)[0-9]{3,4}\b' \

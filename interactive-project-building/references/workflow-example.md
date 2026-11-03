@@ -29,11 +29,11 @@ Created all files in one pass:
 
 ### 3. Repo Creation
 ```bash
-gh repo create jcrabapple/pulseboard --public --description "..." --clone
+gh repo create yourname/pulseboard --public --description "..." --clone
 # Cloned to ~/pulseboard (ran from ~)
 
 # HTTPS push timed out twice. Fixed with SSH:
-git remote set-url origin git@github.com:jcrabapple/pulseboard.git
+git remote set-url origin git@github.com:yourname/pulseboard.git
 git push -u origin master  # worked
 ```
 

@@ -238,7 +238,7 @@ Jason about an issue already closed.
     check the content itself. For the What's New strip, re-derive the
     mini-card/anchor pairing FROM THE LIVE HTML, not the local file — the
     deployed bytes are the only thing that counts. Note the label URL may lag
-    the slug URL (waxen-thistle-ckbr.here.now) briefly on subpaths like
+    the slug URL (your-site.here.now) briefly on subpaths like
     /feed.xml while KV propagation settles; wait and retry before concluding
     failure.
 

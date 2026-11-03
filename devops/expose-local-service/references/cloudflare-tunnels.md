@@ -4,13 +4,13 @@ Active tunnels and their configurations on aurora (as of 2026-10-28).
 
 ## Deleted tunnels (2026-10-14)
 
-audiomuse-tunnel, mattermost, mastodon (test instance) deleted from the account along with their DNS records and units (`cloudflared.service`, `cloudflared-audiomuse.service`, `cloudflared-mastodon.service`). Configs/units archived in `~/.cloudflared/retired-2026-10-14/`. There is no `~/.cloudflared/config.yml` anymore. Hermes hostnames live on `hermes-webui.yml` (local config authoritative; hermes.snakepit.us needs the `path: ^/gw/` → `127.0.0.1:8643` rule ahead of its catch-all → :5173). The mastodon-test-* podman containers were left in place (db still running).
+audiomuse-tunnel, mattermost, mastodon (test instance) deleted from the account along with their DNS records and units (`cloudflared.service`, `cloudflared-audiomuse.service`, `cloudflared-mastodon.service`). Configs/units archived in `~/.cloudflared/retired-2026-10-14/`. There is no `~/.cloudflared/config.yml` anymore. Hermes hostnames live on `hermes-webui.yml` (local config authoritative; your-instance.example needs the `path: ^/gw/` → `127.0.0.1:8643` rule ahead of its catch-all → :5173). The mastodon-test-* podman containers were left in place (db still running).
 
 ## mead (local config, 2026-10-14)
 
 | Hostname | Backend |
 |----------|---------|
-| mead.snakepit.us | `127.0.0.1:8789` (Basic auth by the app) |
+| your-instance.example | `127.0.0.1:8789` (Basic auth by the app) |
 
 - **Tunnel ID:** `096b3d50-89a1-4128-9e3d-356d9420ff6b`, config `~/.cloudflared/mead.yml`, unit `cloudflared-mead.service`.
 - Moved off audiomuse-tunnel after that tunnel's retirement left it 530. DNS CNAME had to be PATCHed via the CF API (`route dns --overwrite-dns` refused).
@@ -19,8 +19,8 @@ audiomuse-tunnel, mattermost, mastodon (test instance) deleted from the account 
 
 | Hostname | Backend |
 |----------|---------|
-| hermes-webui.snakepit.us | `127.0.0.1:8787` |
-| hermesapi.snakepit.us | `127.0.0.1:8642` |
+| your-instance.example | `127.0.0.1:8787` |
+| your-instance.example | `127.0.0.1:8642` |
 
 - **Config source:** `cloudflare` (remote/dashboard-managed)
 - **Tunnel ID:** `acc8b05f-9902-4de2-8d2e-83b384f3102e`
@@ -31,7 +31,7 @@ audiomuse-tunnel, mattermost, mastodon (test instance) deleted from the account 
 
 | Hostname | Backend |
 |----------|---------|
-| openwebui.snakepit.us | `127.0.0.1:3000` |
+| your-instance.example | `127.0.0.1:3000` |
 
 - **Config source:** `local` (CLI-managed via `~/.cloudflared/openwebui.yml`)
 - **Tunnel ID:** `4f5fbe70-087d-4d0e-801a-01e264946281`
@@ -41,7 +41,7 @@ audiomuse-tunnel, mattermost, mastodon (test instance) deleted from the account 
 
 | Hostname | Backend |
 |----------|---------|
-| gts.snakepit.us | `127.0.0.1:8080` |
+| your-instance.example | `127.0.0.1:8080` |
 
 - **Config source:** `local` (CLI-managed via `~/.cloudflared/gotosocial.yml`)
 - **Tunnel ID:** `6f042e62-3782-445f-a5c1-10125be744a9`
@@ -52,18 +52,18 @@ audiomuse-tunnel, mattermost, mastodon (test instance) deleted from the account 
 
 | Hostname | Backend |
 |----------|---------|
-| dsh.snakepit.us | `127.0.0.1:3080` |
+| your-instance.example | `127.0.0.1:3080` |
 
 - **Config source:** `local` (CLI-managed via `~/.cloudflared/dsh.yml`)
 - **Tunnel ID:** `e96ac197-14b5-4024-90dd-39fa2e720736`
 - **Systemd unit:** `cloudflared-dsh.service`
-- **Backend:** DeepSeek Harness Web UI (`dsh-web.service`, node/tsx from `~/projects/deepseek-harness`); process-token auth, launched with `--trusted-host dsh.snakepit.us`
+- **Backend:** DeepSeek Harness Web UI (`dsh-web.service`, node/tsx from `~/projects/deepseek-harness`); process-token auth, launched with `--trusted-host your-instance.example`
 
 ## freescout (Local-Managed)
 
 | Hostname | Backend |
 |----------|---------|
-| support.snakepit.us | `127.0.0.1:8490` |
+| your-instance.example | `127.0.0.1:8490` |
 
 - **Config source:** `local` (CLI-managed via `~/.cloudflared/freescout.yml`)
 - **Tunnel ID:** `1b6ddc8c-fb88-4679-b86e-577f53f39351`
@@ -74,7 +74,7 @@ audiomuse-tunnel, mattermost, mastodon (test instance) deleted from the account 
 
 | Hostname | Backend |
 |----------|---------|
-| trek.snakepit.us | `127.0.0.1:8480` |
+| your-instance.example | `127.0.0.1:8480` |
 
 - **Config source:** `local` (CLI-managed via `~/.cloudflared/trek.yml`)
 - **Tunnel ID:** `abcb91c7-4155-4517-9de0-ecd831bcf7bc`
@@ -87,7 +87,7 @@ audiomuse-tunnel, mattermost, mastodon (test instance) deleted from the account 
 
 | Hostname | Backend |
 |----------|---------|
-| bbs.snakepit.us | `127.0.0.1:3410` |
+| your-instance.example | `127.0.0.1:3410` |
 
 - **Config source:** `local` (CLI-managed via `~/.cloudflared/phosphor.yml`)
 - **Tunnel ID:** `1446f900-69f1-417d-b656-425ceef420cb`
@@ -97,17 +97,17 @@ audiomuse-tunnel, mattermost, mastodon (test instance) deleted from the account 
 
 | Hostname | Backend |
 |----------|---------|
-| ntfy.snakepit.us | `127.0.0.1:8495` |
+| your-instance.example | `127.0.0.1:8495` |
 
 - **Tunnel ID:** `980d24e7-9920-4e72-9cea-59a25ad93bf1`, config `~/.cloudflared/ntfy.yml`, unit `cloudflared-ntfy.service`.
 - **Backend:** self-hosted ntfy (UnifiedPush distributor server for the Flare fork / Jason's phone ntfy app) — quadlet `~/.config/containers/systemd/ntfy.container` (`ntfy.service`, image `binwiederhier/ntfy`, `Exec=serve`), config `~/ntfy/server.yml` (`behind-proxy: true`, `auth-default-access: deny-all`), data `~/ntfy/data` (cache.db, user.db). ACL: `everyone` read-write on `up*` only (`podman exec ntfy ntfy access everyone 'up*' read-write`); any other topic 403.
-- Why: the home IP cannot reach ntfy.sh at all (v4+v6 time out past NTT hop; VPS reaches it fine), so your-instance.example/GTS (also on this box) could not deliver Web Push there. Mastodon's push sidekiq reaches ntfy.snakepit.us via Cloudflare hairpin (verified from `dmv-sidekiq-push`).
+- Why: the home IP cannot reach ntfy.sh at all (v4+v6 time out past NTT hop; VPS reaches it fine), so your-instance.example/GTS (also on this box) could not deliver Web Push there. Mastodon's push sidekiq reaches your-instance.example via Cloudflare hairpin (verified from `dmv-sidekiq-push`).
 
 ## beszel (Local-Managed, 2026-10-31)
 
 | Hostname | Backend |
 |----------|---------|
-| beszel.snakepit.us | `127.0.0.1:8090` |
+| your-instance.example | `127.0.0.1:8090` |
 
 - **Tunnel ID:** `13fede61-f770-4843-bb58-1c15c72bcb0a`, config `~/.cloudflared/beszel.yml`, unit `cloudflared-beszel.service`.
 - **Backend:** Beszel system monitor — hub in quadlet `~/.config/containers/systemd/beszel.container` (`beszel.service`, image `henrygd/beszel`, PublishPort `127.0.0.1:8090:8090`, data `~/beszel/data:Z`, no healthcheck — see SKILL.md Pitfall on distroless images). Admin `you@example.com`; password in Hermes vault (not on disk).
@@ -118,7 +118,7 @@ audiomuse-tunnel, mattermost, mastodon (test instance) deleted from the account 
 
 | Hostname | Backend |
 |----------|---------|
-| inbox.snakepit.us | `127.0.0.1:8941` (token auth by the app) |
+| your-instance.example | `127.0.0.1:8941` (token auth by the app) |
 
 - **Tunnel ID:** `b04395ae-dc5f-421b-9981-9b7a22781c8f`, config `~/.cloudflared/hermes-inbox.yml` (`protocol: http2`), unit `cloudflared-hermes-inbox.service`.
 - **Backend:** Hermes Inbox (`hermes-inbox.service`, stdlib Python from `~/projects/hermes-inbox`). Details in the `hermes-inbox` skill.
@@ -134,26 +134,26 @@ audiomuse-tunnel, mattermost, mastodon (test instance) deleted from the account 
 
 | Unit | Verified hostname(s) |
 |------|----------------------|
-| cloudflared-agentmail-hook | agentmail-hook.snakepit.us |
-| cloudflared-budget | budget.snakepit.us |
+| cloudflared-agentmail-hook | your-instance.example |
+| cloudflared-budget | your-instance.example |
 | cloudflared-dmv | your-instance.example |
-| cloudflared-dynacat | dynacat.snakepit.us |
-| cloudflared-feedecho | feedecho.snakepit.us |
-| cloudflared-home-assistant | ha.snakepit.us, home-assistant.snakepit.us |
-| cloudflared-lastfm | lastfm.snakepit.us |
-| cloudflared-memdash | memdash.snakepit.us |
-| cloudflared-ohmypi | omp.snakepit.us |
-| cloudflared-pebble-index | pebble-index.snakepit.us |
-| cloudflared-rss-cache | rss-cache.snakepit.us |
-| cloudflared-shelfdj | shelfdj.snakepit.us |
-| cloudflared-startpage | dashboard.snakepit.us |
+| cloudflared-dynacat | your-instance.example |
+| cloudflared-feedecho | your-instance.example |
+| cloudflared-home-assistant | your-instance.example, your-instance.example |
+| cloudflared-lastfm | your-instance.example |
+| cloudflared-memdash | your-instance.example |
+| cloudflared-ohmypi | your-instance.example |
+| cloudflared-pebble-index | your-instance.example |
+| cloudflared-rss-cache | your-instance.example |
+| cloudflared-shelfdj | your-instance.example |
+| cloudflared-startpage | your-instance.example |
 
 `grep -h hostname ~/.cloudflared/*.yml` is the authoritative hostname source when a mapping is missing here.
 
 ## Notes
 
 - All tunnel configs use `127.0.0.1` (not `localhost`) to avoid the IPv6/IPv4 mismatch issue with Podman pasta networking.
-- `hermesapi.snakepit.us` (no hyphen) → hermes-webui tunnel → `:8642`. `hermes-api.snakepit.us` (with hyphen) pointed at the retired audiomuse-tunnel; it still resolves (currently 404), so check the DNS CNAME target before relying on it.
+- `your-instance.example` (no hyphen) → hermes-webui tunnel → `:8642`. `your-instance.example` (with hyphen) pointed at the retired audiomuse-tunnel; it still resolves (currently 404), so check the DNS CNAME target before relying on it.
 - To list all tunnels: `cloudflared tunnel list`
 - To check which UUID a hostname routes to: `cloudflared tunnel info <name>` or check Cloudflare dashboard DNS records.
 - To determine if a tunnel is local or remote managed: check cloudflared logs for `"Updated to new configuration"` — if the JSON doesn't match your local config file, it's remote-managed. Or GET `https://api.cloudflare.com/client/v4/accounts/{id}/cfd_tunnel/{id}/configurations` and check the `source` field (`cloudflare` = remote, `local` = file).

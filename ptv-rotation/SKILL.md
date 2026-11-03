@@ -1,6 +1,6 @@
 ---
 name: ptv-rotation
-description: Use when updating the PunkTV rotation (ptv.snakepit.us).
+description: Use when updating the PunkTV rotation (your-instance.example).
 version: 1.0.0
 author: Jason Crabtree
 license: MIT
@@ -15,9 +15,9 @@ metadata:
 ## When to Use
 
 Load whenever the user asks to add, remove, or swap artists/tracks in the PunkTV
-rotation, or to diagnose the schedule/build/deploy for ptv.snakepit.us.
+rotation, or to diagnose the schedule/build/deploy for your-instance.example.
 
-PunkTV is a static, schedule-driven YouTube video station at ptv.snakepit.us.
+PunkTV is a static, schedule-driven YouTube video station at your-instance.example.
 Repo: `~/projects/ptv` (branch `feat/launch`, pushed to GitHub). Release home:
 `~/ptv` with `current` symlink + systemd user units (`ptv-static.service`,
 `cloudflared-ptv.service`, `ptv-health.timer`) and Caddy admin on 127.0.0.1:8898.

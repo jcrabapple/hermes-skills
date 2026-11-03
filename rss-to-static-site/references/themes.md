@@ -1,7 +1,7 @@
 # Themes for generated static feed sites
 
 Canonical implementation: the `index.html` template in `~/projects/feed-gazette/build.py`
-(paper + dark + e-ink), live at `https://waxen-thistle-ckbr.here.now/`.
+(paper + dark + e-ink), live at `https://your-site.here.now/`.
 
 ## Variable contract
 

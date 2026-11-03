@@ -331,14 +331,14 @@ Operational playbooks for immutable Linux (Aurora/Fedora), services, tunnels, se
 | [`openrouter-tts`](openrouter-tts/) | Use when changing Hermes TTS via OpenRouter. |
 | [`openui`](openui/) | Build streaming generative UI apps for agent chat surfaces. |
 | [`pc-hardware-upgrade-research`](pc-hardware-upgrade-research/) | Use for questions about Jason's installed PC hardware. |
-| [`phosphor-bbs`](phosphor-bbs/) | Use when working on Phosphor BBS (bbs.snakepit.us). |
+| [`phosphor-bbs`](phosphor-bbs/) | Use when working on Phosphor BBS (your-instance.example). |
 | [`pico-sh`](pico-sh/) | >- |
 | [`pinafore-v3-dev`](pinafore-v3-dev/) | Pinafore v3 Mastodon web client development — SvelteKit 2 + Svelte 5 + Vite 8 + TypeScript 6. Dev server setup, gotchas, and known fixes. |
 | [`pixelmark-client-design`](pixelmark-client-design/) | Build distinct demo websites for PixelMark prospects. |
 | [`pretext`](pretext/) | Build creative browser demos with DOM-free text layout. |
 | [`product-recommendation-research`](product-recommendation-research/) | Use when researching or comparing products to buy. |
 | [`prompt-enhancer`](prompt-enhancer/) | Rewrite vague requests with expert-level framing. |
-| [`ptv-rotation`](ptv-rotation/) | Use when updating the PunkTV rotation (ptv.snakepit.us). |
+| [`ptv-rotation`](ptv-rotation/) | Use when updating the PunkTV rotation (your-instance.example). |
 | [`pwa`](pwa/) | Use when making a web app installable as a PWA. |
 | [`regression-witness`](regression-witness/) | Use when protecting documented bug fixes from silent regression during refactors: cryptographic witness manifests (SHA-256 + marker substring + Ed25519) and monotone-decreasing baseline audit gates, p |
 | [`remix`](remix/) | Build full-stack TypeScript web apps without a bundler. |
@@ -355,7 +355,7 @@ Operational playbooks for immutable Linux (Aurora/Fedora), services, tunnels, se
 | [`spanish-teacher`](spanish-teacher/) | Daily Spanish language lessons covering basic to intermediate grammar, vocabulary, conversation patterns, and practical phrases. Each lesson builds on previous topics and includes examples, exercises, |
 | [`spotify`](spotify/) | Spotify: play, search, queue, manage playlists and devices. |
 | [`spotify-playlist-building`](spotify-playlist-building/) | Use when a Spotify playlist is requested. |
-| [`static-startpage-dashboard`](static-startpage-dashboard/) | Use when editing Jason's custom dashboard.snakepit.us. |
+| [`static-startpage-dashboard`](static-startpage-dashboard/) | Use when editing Jason's custom your-instance.example. |
 | [`stripe-subscription-billing-ops`](stripe-subscription-billing-ops/) | Use when operating Stripe subscriptions and promo codes. |
 | [`thunderbolt-deployment`](thunderbolt-deployment/) | Deploy Mozilla Thunderbolt AI client on Aurora/Podman. Multi-service stack with Keycloak auth, PowerSync, PostgreSQL, MongoDB. |
 | [`tokio`](tokio/) | Build async Rust applications on the Tokio runtime. |

@@ -175,7 +175,7 @@ apply every run.
 
 - Keep the old A record grey-clouded until cutover; move the zone to Cloudflare
   (nameservers away from the previous provider).
-- **Back up `/var/mail/jcrabapple` off the VPS before decommissioning.**
+- **Back up `/var/mail/<admin>` off the VPS before decommissioning.**
 - **Inbound mail via a Mailgun forwarding route, not the VPS mail stack.**
   Register the ROOT domain in Mailgun too (not just `mg.your-instance.example` — with only
   the subdomain, Mailgun's MX relays reject root-domain recipients with

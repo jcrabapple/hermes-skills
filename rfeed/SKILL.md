@@ -29,7 +29,7 @@ metadata:
 ## Feed architecture (cache-first)
 
 ```
-app.js fetchFeed → 1. /cache/rss/{subLower}-{sort}  → here.now proxy → rss-cache.snakepit.us (caddy header gate) → rss-cacher container
+app.js fetchFeed → 1. /cache/rss/{subLower}-{sort}  → here.now proxy → your-instance.example (caddy header gate) → rss-cacher container
                    2. /rss/{sub}/{sort}/.rss        → here.now proxy → www.reddit.com        (fallback)
                    3. /old-rss/...                  → here.now proxy → old.reddit.com         (last resort)
 ```
@@ -46,7 +46,7 @@ app.js fetchFeed → 1. /cache/rss/{subLower}-{sort}  → here.now proxy → rss
 |---|---|---|---|
 | rss-cacher (podman) | `container-rss-cacher.service` | 127.0.0.1:8082 | ghcr.io/cksidharthan/rss-cacher, volume `rss-cacher-data`, FETCH_INTERVAL=60m, FETCH_JITTER=20m, FETCH_MAX_RETRIES=0, FETCH_USER_AGENT=`linux:rfeed-cache:v1.0 (personal RSS cache; by /u/jcrabapple)` (set 2026-10-11, see Reddit budget pitfall) |
 | caddy gate | `rss-cache-caddy.service` | 127.0.0.1:8470 | config `~/rss-cache/Caddyfile`, token env `~/rss-cache/cache-token.env` (600) |
-| tunnel | `cloudflared-rss-cache.service` | — | tunnel `rss-cache` (local-managed), hostname rss-cache.snakepit.us |
+| tunnel | `cloudflared-rss-cache.service` | — | tunnel `rss-cache` (local-managed), hostname your-instance.example |
 
 - Caddy allows ONLY `/healthz` and token-gated `/rss/*`; everything else 403 — the cacher's open-registration admin API is never public. Admin via `http://127.0.0.1:8082` (creds in `~/projects/rfeed/cacher.env`, username is an email, password min 8 chars).
 - Add feeds: append sub to `SUBS` in `setup-cacher.py` and re-run (idempotent, registers all 8 sorts). Feed names must be lowercase `^[a-z0-9]([a-z0-9-]*[a-z0-9])?$` — `{subLower}-{sort}`.

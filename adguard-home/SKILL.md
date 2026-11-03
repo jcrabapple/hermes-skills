@@ -13,7 +13,7 @@ related_skills: [expose-local-service]
 
 ## When to Use
 
-Use when: exposing, testing, or debugging the AGH DoH endpoint (`dns.snakepit.us/dns-query`); adding or removing filter lists or allowlists; investigating an app that broke after DNS filtering started; configuring a client (AdGuard for Android or any DoH client) against the endpoint; or redeploying/moving the instance (e.g. to the Plex VPS).
+Use when: exposing, testing, or debugging the AGH DoH endpoint (`your-instance.example/dns-query`); adding or removing filter lists or allowlists; investigating an app that broke after DNS filtering started; configuring a client (AdGuard for Android or any DoH client) against the endpoint; or redeploying/moving the instance (e.g. to the Plex VPS).
 
 Live instance: rootless podman quadlet `~/.config/containers/systemd/adguard-home.container`, data in `~/.local/share/adguardhome`, config `~/.config/adguard-home/AdGuardHome.yaml`, admin password in `~/.config/adguard-home/admin-password` (mode 600; read it when the user needs it).
 

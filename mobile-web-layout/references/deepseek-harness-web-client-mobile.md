@@ -12,7 +12,7 @@ rendered in ConversationRoot's `.heroWorkspaceRow` beside the WorkspaceChip.
   still need the FULL rebuild (~2 min) — CSS modules compile into the client
   libs first. Serve: systemd user unit `dsh-web.service`
   (`pnpm dsh web --no-open` on 127.0.0.1:3080), public through a cloudflared
-  tunnel at dsh.snakepit.us.
+  tunnel at your-instance.example.
 - `systemctl --user restart dsh-web.service`, then wait ~8s before checking.
 
 ## Verification loop (screenshot at real widths)

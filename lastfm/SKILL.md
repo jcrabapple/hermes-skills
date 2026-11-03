@@ -48,7 +48,7 @@ import os, requests, hashlib, time
 # Or in a script run via: infisical run --projectId af3b8a09-35ab-4acc-b0ea-c4ef2201eb29 --env dev -- python3.14 script.py
 
 LASTFM_KEY = os.environ["LASTFM_API_KEY"]
-LASTFM_USER = os.environ.get("LASTFM_USERNAME", "jcrabapple")
+LASTFM_USER = os.environ.get("LASTFM_USERNAME", "<your-lastfm-username>")
 BASE_URL = "https://ws.audioscrobbler.com/2.0/"
 
 def lastfm_get(method, **params):

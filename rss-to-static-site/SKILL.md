@@ -19,7 +19,7 @@ Mastodon/Bluesky/email see `feed-syndication-service`; for reading feeds into a 
 
 Reference implementation: `~/projects/feed-gazette/build.py` (BBC world + tech feeds,
 broadsheet layout, reader popups, stdlib unittest + Playwright suites, GitHub Actions
-CI + scheduled Pages deploy) publishing to `https://waxen-thistle-ckbr.here.now/` and
+CI + scheduled Pages deploy) publishing to `https://your-site.here.now/` and
 at `https://jcrabapple.github.io/feed-gazette/` and
 open-sourced at `github.com/jcrabapple/feed-gazette` (MIT) — the public repo is the sanitized view of
 that project, so compare the two if a session needs to see what "packaged" looks like.

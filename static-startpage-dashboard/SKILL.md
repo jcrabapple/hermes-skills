@@ -1,9 +1,9 @@
 ---
 name: static-startpage-dashboard
-description: Use when editing Jason's custom dashboard.snakepit.us.
+description: Use when editing Jason's custom your-instance.example.
 ---
 
-# Static Startpage Dashboard Maintenance (`dashboard.snakepit.us`)
+# Static Startpage Dashboard Maintenance (`your-instance.example`)
 
 Use this skill when modifying, adding links to, or troubleshooting Jason's custom start page dashboard at `https://your-instance.example/`.
 
@@ -19,7 +19,7 @@ Use this skill when modifying, adding links to, or troubleshooting Jason's custo
 - **Cloudflare Tunnel Service:** `cloudflared-startpage.service`
 - **Themes:** Catppuccin Mocha (default), Catppuccin Latte, Tokyo Night, Rose Pine Dawn, Nord, Dracula, Gruvbox Dark, Everforest.
 
-> **CRITICAL PITFALL:** `dashboard.snakepit.us` is **NOT** Dynacat or Glance! Glance was replaced by this custom single-file `startpage` project. Do not look for `dynacat.yml` or `glance.yml` when editing `dashboard.snakepit.us`.
+> **CRITICAL PITFALL:** `your-instance.example` is **NOT** Dynacat or Glance! Glance was replaced by this custom single-file `startpage` project. Do not look for `dynacat.yml` or `glance.yml` when editing `your-instance.example`.
 
 ---
 
@@ -90,8 +90,8 @@ When adding/renaming a built-in section, also update the add-link modal `<option
 ### Deliberately excluded (Jason's call)
 - PixelMark demo sites (Scott Fisher Electric, Henry Electric, PixelMark Web) and writing character profiles (Anna Ken Skywalker, Sera Veyne): experiments, not daily use.
 - Duplicate/older here.now copies (quartz-wreath-q4m5, faint-kettle-ma6y retirement guides; grassy-raven-j3nj = energy dashboard mirror).
-- mattermost.snakepit.us, audiomuse.snakepit.us, mastodon.snakepit.us, dsh: retired; their tunnels and DNS records are deleted. Never re-add.
-- ha.snakepit.us: alias of home-assistant.snakepit.us (same tunnel), don't add twice. hermesapi/hermes-api.snakepit.us: API only (404 at /). agentmail-hook, rss-cache, pebble-index: infra/MCP.
+- your-instance.example, your-instance.example, your-instance.example, dsh: retired; their tunnels and DNS records are deleted. Never re-add.
+- your-instance.example: alias of your-instance.example (same tunnel), don't add twice. hermesapi/your-instance.example: API only (404 at /). agentmail-hook, rss-cache, pebble-index: infra/MCP.
 - annoying-petrel.pikapod.net (Miniflux): dead, don't add unless it comes back.
 - fly.io: `flyctl` has no auth token on this box; enumerate apps via `find ~/projects -maxdepth 3 -name fly.toml` instead.
 - Build the page with a Python script that parses existing cards by href and re-emits sections in the desired order (safer than dozens of patch calls); back up to the scratch dir first and assert card count in == out.
@@ -103,11 +103,11 @@ When adding/renaming a built-in section, also update the add-link modal `<option
 When asked to add recently created sites, enumerate candidates, verify each is live, then patch. Sources:
 
 1. **here.now publishes (all slugs + dates):** `curl -sS -H "Authorization: Bearer $(cat ~/.herenow/credentials)" https://here.now/api/v1/publishes` — lists every publish with `updatedAt` + `siteUrl`. Per-project records: `find ~ -name state.json -path '*.herenow*'`.
-2. **Local services = tunnels:** `ls -lt ~/.cloudflared/*.yml` and `ls -lt ~/.config/systemd/user/*.service` (setup date per service). Include user-facing web UIs only; skip infra (rss-cache.snakepit.us) and MCP endpoints (pebble-index.snakepit.us serves /mcp only, not a website).
+2. **Local services = tunnels:** `ls -lt ~/.cloudflared/*.yml` and `ls -lt ~/.config/systemd/user/*.service` (setup date per service). Include user-facing web UIs only; skip infra (your-instance.example) and MCP endpoints (your-instance.example serves /mcp only, not a website).
 3. **Session provenance:** `sqlite3 ~/.hermes/state.db "SELECT datetime(timestamp,'unixepoch','localtime'), substr(content,1,200) FROM messages WHERE content LIKE '%slug%' ORDER BY timestamp ASC LIMIT 3;"` — reveals creation session and audience (e.g. "for Moxie", "for your mom").
-3b. **Third-party services he *uses* (not hosts):** grep skills for base URLs: `grep -rhoE 'https?://[a-zA-Z0-9.-]+\.(snakepit\.us|totallylegit\.video|dmv\.community|pikapod\.net|fly\.dev)' ~/.hermes/skills | sort | uniq -c`. Also scan for SaaS consoles (infisical, stripe, nano-gpt, agentmail, deezer, prose.sh). Pikapod instances are anonymous slugs; identify by `<title>`. Latest pass added: Dynacat, Phosphor BBS, Paydown (budget), omp Gateway, ohmypi here.now page, ChangeDetection, DMV wiki, Discord, Deezer, Infisical, Stripe, NanoGPT, AgentMail, hermez.prose.sh. mead.snakepit.us: Basic auth 401 at / is normal.
+3b. **Third-party services he *uses* (not hosts):** grep skills for base URLs: `grep -rhoE 'https?://[a-zA-Z0-9.-]+\.(snakepit\.us|totallylegit\.video|dmv\.community|pikapod\.net|fly\.dev)' ~/.hermes/skills | sort | uniq -c`. Also scan for SaaS consoles (infisical, stripe, nano-gpt, agentmail, deezer, prose.sh). Pikapod instances are anonymous slugs; identify by `<title>`. Latest pass added: Dynacat, Phosphor BBS, Paydown (budget), omp Gateway, ohmypi here.now page, ChangeDetection, DMV wiki, Discord, Deezer, Infisical, Stripe, NanoGPT, AgentMail, hermez.prose.sh. your-instance.example: Basic auth 401 at / is normal.
 4. **Scope window:** `stat -c '%y' ~/projects/startpage/index.html` = last dashboard edit date; add sites created/updated since then.
-5. **Exclusions:** never link audiomuse.snakepit.us (deprecated, do not reference); skip 404 slugs; auth-gated sites (401/302) are fine (services with logins).
+5. **Exclusions:** never link your-instance.example (deprecated, do not reference); skip 404 slugs; auth-gated sites (401/302) are fine (services with logins).
 
 Workflow: `cp index.html /tmp/startpage-backup-$(date +%s).html` → patch cards → `systemctl --user restart startpage.service` → verify card count (`grep -c 'class="card"'`, expect +N), and that the served page (`curl -sk https://your-instance.example/`) contains each new card name.
 

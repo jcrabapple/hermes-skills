@@ -183,7 +183,7 @@ Android pitfalls (proven by review 2026-10-16):
   requireAltText were dead until wired through it).
 - GoToSocial builds NO link preview cards (`status.card` is null), so the
   StatusCard LinkCard only renders against Mastodon servers. Don't claim
-  link previews as a visible feature on gts.snakepit.us.
+  link previews as a visible feature on your-instance.example.
 - Cold GTS tag timelines take a minute or more to load (see
   gotosocial-admin warm-tags); a tag screen spinner for ~30-60s is the
   server, not the app.
@@ -215,7 +215,7 @@ Android pitfalls (proven by review 2026-10-16):
   in `RE:` to a recognized fediverse status URL as an embedded card with
   the line hidden. Entry UI is a long-press menu on Boost (Boost / Quote;
   Undo boost / Quote when already boosted). Full design:
-  `android/QUOTES.md`. Never claim true quote posts on gts.snakepit.us.
+  `android/QUOTES.md`. Never claim true quote posts on your-instance.example.
 - Compose overflow/fit rules: (1) keep a FilterChip's label FIXED across
   both states — a longer 'on' label widens the chip off the right screen
   edge; the `selected` state (and semantics) already shows it is active.

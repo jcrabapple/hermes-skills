@@ -182,6 +182,6 @@ Fix any mangled lines with `patch` before relying on the script.
 - **Image size limit**: 16 MB
 - **Video size limit**: ~99 MB
 - **Polls**: max 4 options, 50 chars each, 5min–30day expiry
-- **Admin account ID**: `your-account-id` (@jcrabapple)
+- **Admin account ID**: `your-account-id` (@your-admin-handle)
 - **Approval required**: Yes
 - **Registrations**: Open (with approval)

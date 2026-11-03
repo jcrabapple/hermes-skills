@@ -91,7 +91,7 @@ If the user provides their Last.fm password, you can skip the browser authorizat
 params = {
     "method": "auth.getmobilesession",
     "api_key": API_KEY,
-    "username": "jcrabapple",
+    "username": "<your-lastfm-username>",
     "password": "their_password",
 }
 params["api_sig"] = sign(params, API_SECRET)

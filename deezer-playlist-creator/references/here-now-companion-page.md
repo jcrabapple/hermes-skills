@@ -38,7 +38,7 @@ Load the `here-now` and `modern-web-guidance` skills before building.
 5. Verify the served `<title>` with `curl -s <url> | grep '<title>'` — the browser harness may report a prefixed/mangled `document.title` that is a harness artifact, not what's on the wire. Compare against the OG tags read from the DOM (those come from the real HTML).
 5. Relay siteUrl + persistence from `publish_result.auth_mode` (authenticated = permanent, no claim URL; anonymous = 24h + share the claim URL)
 
-## Directory site (playlists.snakepit.us) — deliverable 3
+## Directory site (your-instance.example) — deliverable 3
 
 After the playlist page is live, add its card to the directory hub.
 

@@ -63,7 +63,7 @@ import os, requests
 # Load from Infisical (or run via: infisical run --projectId af3b8a09-35ab-4acc-b0ea-c4ef2201eb29 --env dev -- python3.14 script.py)
 LASTFM_KEY = os.environ["LASTFM_API_KEY"]
 BASE_URL = "https://ws.audioscrobbler.com/2.0/"
-USERNAME = os.environ.get("LASTFM_USERNAME", "jcrabapple")
+USERNAME = os.environ.get("LASTFM_USERNAME", "<your-lastfm-username>")
 
 def get_top_artists(period, limit=25):
     params = {
