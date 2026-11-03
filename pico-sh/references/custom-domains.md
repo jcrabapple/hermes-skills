@@ -4,7 +4,7 @@
 
 1. **Point DNS CNAME** to `<project>.pgs.sh`, e.g.:
    ```
-   blog.yoursite.com  CNAME  hermez-mysite.pgs.sh
+   blog.yoursite.com  CNAME  your-site.pgs.sh
    ```
 
 2. **Register the domain** via the pages TUI:
