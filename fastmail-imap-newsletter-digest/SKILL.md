@@ -49,8 +49,8 @@ Most newsletter providers (Morning Brew, Tech Brew, etc.) send HTML-only emails.
                            │                      │
                            ▼                      ▼
                       AgentMail API         HTML digest output
-                      (herman-the-         wrapped in email
-                       hermes-agent@
+                      (your-agent         wrapped in email
+                       you@example.com
                        agentmail.to)
 ```
 
